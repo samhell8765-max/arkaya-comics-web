@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lector de Cómics</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="reader-bar">
+      <a class="btn" href="/">← Volver al catálogo</a>
+      <div>
+        <strong id="comicTitle">Cargando...</strong>
+        <span id="pageIndicator" class="badge"></span>
+      </div>
+      <div id="pageControls" style="display: none;">
+        <button id="prevBtn" type="button">← Anterior</button>
+        <button id="nextBtn" type="button" class="btn-primary">Siguiente →</button>
+      </div>
+      <a id="cloudReadLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
+        Abrir lectura en la nube ↗
+      </a>
+    </div>
+
+    <div id="readerStage" class="reader-stage">
+      <img id="pageImg" alt="Página del cómic" style="display: none;" />
+      <iframe id="pdfFrame" style="display: none; width: 100%; height: 85vh; border: 0; border-radius: 8px;"></iframe>
+      <p id="emptyNotice" style="display: none; color: var(--muted, #9ca3af);">
+        Este cómic no tiene páginas cargadas aquí todavía. Usa el botón de lectura en la nube si está disponible.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const comicId = decodeURIComponent(window.location.pathname.split('/').pop() || '');
+    const titleEl = document.getElementById('comicTitle');
+    const indicatorEl = document.getElementById('pageIndicator');
+    const pageControls = document.getElementById('pageControls');
+    const cloudReadLink = document.getElementById('cloudReadLink');
+    const pageImg = document.getElementById('pageImg');
+    const pdfFrame = document.getElementById('pdfFrame');
+    const emptyNotice = document.getElementById('emptyNotice');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+
+    let pages = [];
+    let currentIdx = 0;
+
+    function renderPage() {
+      if (!pages.length) return;
+      currentIdx = Math.max(0, Math.min(currentIdx, pages.length - 1));
+      pageImg.src = pages[currentIdx];
+      indicatorEl.textContent = `Página ${currentIdx + 1} de ${pages.length}`;
+      prevBtn.disabled = currentIdx === 0;
+      nextBtn.disabled = currentIdx === pages.length - 1;
+    }
+
+    prevBtn.addEventListener('click', () => {
+      currentIdx--;
+      renderPage();
+    });
+
+    nextBtn.addEventListener('click', () => {
+      currentIdx++;
+      renderPage();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!pages.length) return;
+      if (e.key === 'ArrowLeft' && currentIdx > 0) {
+        currentIdx--;
+        renderPage();
+      } else if (e.key === 'ArrowRight' && currentIdx < pages.length - 1) {
+        currentIdx++;
+        renderPage();
+      }
+    });
+
+    async function loadComic() {
+      const res = await fetch(`/api/comics/${encodeURIComponent(comicId)}`);
+      if (!res.ok) {
+        titleEl.textContent = 'Cómic no encontrado';
+        return;
+      }
+      const comic = await res.json();
+      document.title = `${comic.title} — Lector`;
+      titleEl.textContent = comic.title;
+
+      if (comic.cloudReadUrl) {
+        cloudReadLink.href = comic.cloudReadUrl;
+        cloudReadLink.style.display = 'inline-flex';
+      }
+
+      pages = Array.isArray(comic.pages) ? comic.pages : [];
+      if (pages.length) {
+        pageControls.style.display = 'inline-flex';
+        pageImg.style.display = 'block';
+        renderPage();
+      } else if (comic.pdfUrl) {
+        indicatorEl.textContent = 'PDF';
+        pdfFrame.src = comic.pdfUrl;
+        pdfFrame.style.display = 'block';
+      } else {
+        indicatorEl.textContent = comic.cloudReadUrl ? 'Enlace externo' : 'Sin páginas';
+        emptyNotice.style.display = 'block';
+      }
+    }
+
+    loadComic();
+  </script>
+</body>
+</html>
