@@ -96,6 +96,35 @@
     .btn-danger:hover {
       background: #991b1b;
     }
+    .btn-report {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+    .btn-report:hover {
+      background: rgba(127, 29, 29, 0.35);
+      color: #fff;
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+    .reason-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .reason-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface-2, #1d2028);
+      border: 1px solid var(--border, #2a2e39);
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .reason-option input {
+      margin: 0;
+    }
     .cover-fallback {
       background: var(--surface-2, #1d2028);
       display: flex;
@@ -283,6 +312,55 @@
     </div>
   </div>
 
+  <div id="reportModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Reportar contenido</h2>
+        <button id="closeReportBtn" type="button">✕</button>
+      </div>
+
+      <form id="reportForm">
+        <input id="reportComicIdInput" name="comicId" type="hidden" />
+
+        <div class="field">
+          <label>Cómic</label>
+          <strong id="reportComicTitle" style="font-size: 0.98rem;">—</strong>
+        </div>
+
+        <div class="field">
+          <label>Motivo del reporte *</label>
+          <div class="reason-group">
+            <label class="reason-option">
+              <input type="radio" name="reason" value="broken_link" checked />
+              <span>Link caído</span>
+            </label>
+            <label class="reason-option">
+              <input type="radio" name="reason" value="inappropriate_content" />
+              <span>Contenido inapropiado</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="reportedByInput">Tu nombre o apodo (opcional)</label>
+          <input id="reportedByInput" name="reportedBy" type="text" placeholder="Ej. Samael" />
+        </div>
+
+        <div class="field">
+          <label for="reportDetailsInput">Detalles adicionales (opcional)</label>
+          <textarea id="reportDetailsInput" name="details" placeholder="Ej. El enlace de descarga está borrado o el archivo no corresponde..."></textarea>
+        </div>
+
+        <p id="reportStatus" class="status-msg"></p>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="cancelReportBtn" type="button">Cancelar</button>
+          <button id="submitReportBtn" class="btn btn-primary" type="submit">Enviar reporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const SHORTENERS = new Set([
       'bit.ly', 'j.mp', 'bitly.com', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly',
@@ -317,6 +395,16 @@
     const uploadStatus = document.getElementById('uploadStatus');
     const uploadKeyField = document.getElementById('uploadKeyField');
     const uploadKeyInput = document.getElementById('uploadKeyInput');
+
+    const reportModal = document.getElementById('reportModal');
+    const closeReportBtn = document.getElementById('closeReportBtn');
+    const cancelReportBtn = document.getElementById('cancelReportBtn');
+    const reportForm = document.getElementById('reportForm');
+    const reportComicIdInput = document.getElementById('reportComicIdInput');
+    const reportComicTitle = document.getElementById('reportComicTitle');
+    const reportDetailsInput = document.getElementById('reportDetailsInput');
+    const reportStatus = document.getElementById('reportStatus');
+    const submitReportBtn = document.getElementById('submitReportBtn');
 
     const publishersList = document.getElementById('publishersList');
     const charactersList = document.getElementById('charactersList');
@@ -435,6 +523,7 @@
                 </div>
                 <div class="card-actions">
                   <a class="btn btn-primary" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener noreferrer">Descargar</a>
+                  <button type="button" class="btn-report" onclick="openReportModal('${safeId}')">Reportar</button>
                   ${deleteHtml}
                 </div>
               </div>
@@ -483,6 +572,71 @@
       uploadModal.setAttribute('aria-hidden', String(!open));
       if (open) uploadStatus.textContent = '';
     }
+
+    function toggleReportModal(open) {
+      reportModal.classList.toggle('open', open);
+      reportModal.setAttribute('aria-hidden', String(!open));
+      if (open) reportStatus.textContent = '';
+    }
+
+    window.openReportModal = function (comicId) {
+      const comic = allComics.find((c) => c.id === comicId);
+      if (!comic) return;
+      reportComicIdInput.value = comic.id;
+      reportComicTitle.textContent = comic.title || comic.id;
+      reportDetailsInput.value = '';
+      const defaultRadio = reportForm.querySelector('input[name="reason"][value="broken_link"]');
+      if (defaultRadio) defaultRadio.checked = true;
+      toggleReportModal(true);
+    };
+
+    closeReportBtn.addEventListener('click', () => toggleReportModal(false));
+    cancelReportBtn.addEventListener('click', () => toggleReportModal(false));
+    reportModal.addEventListener('click', (e) => {
+      if (e.target === reportModal) toggleReportModal(false);
+    });
+
+    reportForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      reportStatus.textContent = '';
+
+      const comicId = reportComicIdInput.value;
+      const reason = reportForm.querySelector('input[name="reason"]:checked')?.value || '';
+      const details = reportDetailsInput.value.trim();
+      const reportedBy = document.getElementById('reportedByInput').value.trim();
+
+      if (!reason) {
+        reportStatus.textContent = 'Selecciona un motivo para el reporte.';
+        return;
+      }
+
+      submitReportBtn.disabled = true;
+      reportStatus.textContent = 'Enviando reporte...';
+
+      try {
+        const res = await fetch('/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ comicId, reason, details, reportedBy })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'No se pudo enviar el reporte.');
+        }
+
+        reportStatus.style.color = '#86efac';
+        reportStatus.textContent = '¡Reporte enviado! Gracias por ayudar a mantener el catálogo limpio.';
+        setTimeout(() => {
+          reportStatus.style.color = '';
+          toggleReportModal(false);
+        }, 900);
+      } catch (err) {
+        reportStatus.style.color = '';
+        reportStatus.textContent = err.message;
+      } finally {
+        submitReportBtn.disabled = false;
+      }
+    });
 
     adminModeBtn.addEventListener('click', () => {
       if (isAdminActive()) {
