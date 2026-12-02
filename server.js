@@ -191,6 +191,15 @@ function hasValidUploadKey(req) {
   return provided === UPLOAD_KEY;
 }
 
+function hasValidAdminKey(req) {
+  if (!ADMIN_KEY) return { ok: false, status: 403, error: 'El borrado de administrador no está configurado (define ADMIN_KEY).' };
+  const providedKey = req.get('x-admin-key') || '';
+  if (providedKey !== ADMIN_KEY) {
+    return { ok: false, status: 401, error: 'Clave de administrador incorrecta.' };
+  }
+  return { ok: true };
+}
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/media', express.static(STORAGE_PATH));
@@ -437,6 +446,42 @@ app.post('/api/folders/:folderId/issues', (req, res) => {
   });
 });
 
+app.delete('/api/folders/:folderId/issues/:issueId', (req, res) => {
+  const adminCheck = hasValidAdminKey(req);
+  if (!adminCheck.ok) {
+    return res.status(adminCheck.status).json({ error: adminCheck.error });
+  }
+
+  const folders = readFolders();
+  const folderIndex = folders.findIndex((f) => f.id === req.params.folderId);
+  if (folderIndex === -1) {
+    return res.status(404).json({ error: 'Carpeta no encontrada.' });
+  }
+
+  const folder = folders[folderIndex];
+  const issues = Array.isArray(folder.issues) ? folder.issues : [];
+  const issueIndex = issues.findIndex((iss) => iss.id === req.params.issueId);
+  if (issueIndex === -1) {
+    return res.status(404).json({ error: 'Grapa no encontrada.' });
+  }
+
+  const [removedIssue] = issues.splice(issueIndex, 1);
+  folder.issues = issues;
+  folders[folderIndex] = folder;
+  writeFolders(folders);
+
+  const safeFolderId = path.basename(String(folder.id || ''));
+  if (safeFolderId && typeof removedIssue.coverUrl === 'string' && removedIssue.coverUrl.startsWith(`/media/${safeFolderId}/`)) {
+    const fileName = path.basename(removedIssue.coverUrl);
+    const coverFile = path.join(STORAGE_PATH, safeFolderId, fileName);
+    if (fs.existsSync(coverFile)) {
+      fs.rmSync(coverFile, { force: true });
+    }
+  }
+
+  return res.json({ deleted: removedIssue.id, folder });
+});
+
 app.post('/api/comics', (req, res) => {
   if (!hasValidUploadKey(req)) {
     return res.status(401).json({ error: 'Clave de subida inválida.' });
@@ -526,13 +571,9 @@ app.post('/api/comics', (req, res) => {
 });
 
 app.delete('/api/comics/:id', (req, res) => {
-  if (!ADMIN_KEY) {
-    return res.status(403).json({ error: 'El borrado de administrador no está configurado (define ADMIN_KEY).' });
-  }
-
-  const providedKey = req.get('x-admin-key') || '';
-  if (providedKey !== ADMIN_KEY) {
-    return res.status(401).json({ error: 'Clave de administrador incorrecta.' });
+  const adminCheck = hasValidAdminKey(req);
+  if (!adminCheck.ok) {
+    return res.status(adminCheck.status).json({ error: adminCheck.error });
   }
 
   const comics = readComics();
@@ -615,12 +656,9 @@ app.post('/api/report', (req, res) => {
 });
 
 app.get('/api/reports', (req, res) => {
-  if (!ADMIN_KEY) {
-    return res.status(403).json({ error: 'ADMIN_KEY no configurado.' });
-  }
-  const providedKey = req.get('x-admin-key') || '';
-  if (providedKey !== ADMIN_KEY) {
-    return res.status(401).json({ error: 'Clave de administrador incorrecta.' });
+  const adminCheck = hasValidAdminKey(req);
+  if (!adminCheck.ok) {
+    return res.status(adminCheck.status).json({ error: adminCheck.error });
   }
 
   const onlyPending = req.query.status === 'pending';
