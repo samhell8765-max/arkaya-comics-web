@@ -227,7 +227,7 @@
     .issues-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
       margin-top: 10px;
     }
     .issue-item {
@@ -241,10 +241,27 @@
       border: 1px solid var(--border, #2a2e39);
       flex-wrap: wrap;
     }
+    .issue-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .issue-cover {
+      width: 48px;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border, #2a2e39);
+      background: var(--surface, #15171c);
+      flex-shrink: 0;
+    }
     .issue-meta {
       display: flex;
       flex-direction: column;
       gap: 2px;
+      min-width: 0;
     }
     .issue-meta strong {
       font-size: 0.92rem;
@@ -294,91 +311,48 @@
     <main id="comicsGrid" class="grid"></main>
   </div>
 
-  <!-- Modal para compartir cómic o grapa -->
+  <!-- Modal para compartir cómic o tomo individual -->
   <div id="uploadModal" class="modal-backdrop" aria-hidden="true">
     <div class="modal">
       <div class="modal-header">
-        <h2>Compartir un cómic o grapa</h2>
+        <h2>Compartir un cómic</h2>
         <button id="closeUploadBtn" type="button">✕</button>
       </div>
 
       <form id="uploadForm" enctype="multipart/form-data">
         <div class="form-grid">
           <div class="field">
-            <label for="entryTypeSelect">Tipo de publicación</label>
-            <select id="entryTypeSelect" name="entryType">
-              <option value="comic">Cómic / Tomo individual</option>
-              <option value="issue">Grapa dentro de una carpeta</option>
-            </select>
+            <label for="titleInput">Título del cómic *</label>
+            <input id="titleInput" name="title" type="text" required placeholder="Ej. Batman: El Largo Halloween #1" />
           </div>
-          <div class="field" id="folderSelectField" style="display: none;">
-            <label for="folderSelectInput">Carpeta de destino *</label>
-            <select id="folderSelectInput" name="folderId">
-              <option value="">Selecciona una carpeta...</option>
-            </select>
+          <div class="field">
+            <label for="yearInput">Año</label>
+            <input id="yearInput" name="year" type="number" min="1900" max="2099" placeholder="2026" />
           </div>
         </div>
 
-        <div id="issueFields" style="display: none;">
-          <div class="form-grid">
-            <div class="field">
-              <label for="issueNumberInput">Número de grapa</label>
-              <input id="issueNumberInput" name="issueNumber" type="text" placeholder="Ej. 1, 2, 01B..." />
-            </div>
-            <div class="field">
-              <label for="issueTitleInput">Título de la grapa (opcional)</label>
-              <input id="issueTitleInput" name="title" type="text" placeholder="Ej. Doomed 2099 #1" />
-            </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="publisherInput">Editorial (elige o escribe una nueva)</label>
+            <input id="publisherInput" name="publisher" type="text" list="publishersList" placeholder="Ej. DC Comics, Image, Nueva..." />
+            <datalist id="publishersList"></datalist>
+          </div>
+          <div class="field">
+            <label for="characterInput">Personaje (elige o escribe uno nuevo)</label>
+            <input id="characterInput" name="character" type="text" list="charactersList" placeholder="Ej. Batman, Talion, Nuevo..." />
+            <datalist id="charactersList"></datalist>
           </div>
         </div>
 
-        <div id="comicFields">
-          <div class="form-grid">
-            <div class="field">
-              <label for="titleInput">Título del cómic *</label>
-              <input id="titleInput" name="title" type="text" placeholder="Ej. Batman: El Largo Halloween #1" />
-            </div>
-            <div class="field">
-              <label for="yearInput">Año</label>
-              <input id="yearInput" name="year" type="number" min="1900" max="2099" placeholder="2026" />
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="field">
-              <label for="publisherInput">Editorial (elige o escribe una nueva)</label>
-              <input id="publisherInput" name="publisher" type="text" list="publishersList" placeholder="Ej. DC Comics, Image, Nueva..." />
-              <datalist id="publishersList"></datalist>
-            </div>
-            <div class="field">
-              <label for="characterInput">Personaje (elige o escribe uno nuevo)</label>
-              <input id="characterInput" name="character" type="text" list="charactersList" placeholder="Ej. Batman, Talion, Nuevo..." />
-              <datalist id="charactersList"></datalist>
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="field">
-              <label for="collectionInput">Colección / Saga</label>
-              <input id="collectionInput" name="collection" type="text" list="collectionsList" placeholder="Ej. Clásicos, Saga Principal..." />
-              <datalist id="collectionsList"></datalist>
-            </div>
-            <div class="field">
-              <label for="uploadedByInput">Tu nombre o apodo</label>
-              <input id="uploadedByInput" name="uploadedBy" type="text" placeholder="Ej. Samael" />
-            </div>
-          </div>
-
+        <div class="form-grid">
           <div class="field">
-            <label for="synopsisInput">Sinopsis</label>
-            <textarea id="synopsisInput" name="synopsis" placeholder="Breve descripción de la historia..."></textarea>
+            <label for="collectionInput">Colección / Saga</label>
+            <input id="collectionInput" name="collection" type="text" list="collectionsList" placeholder="Ej. Clásicos, Saga Principal..." />
+            <datalist id="collectionsList"></datalist>
           </div>
-
           <div class="field">
-            <label for="coverInput">Portada * (sube imagen o pega URL)</label>
-            <input id="coverInput" name="cover" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png" />
-            <input id="coverUrlInput" name="coverUrl" type="url" placeholder="O pega URL de portada (https://...)" style="margin-top: 6px;" />
-            <span class="hint">Obligatoria: selecciona una imagen o ingresa un enlace directo de portada.</span>
+            <label for="uploadedByInput">Tu nombre o apodo</label>
+            <input id="uploadedByInput" name="uploadedBy" type="text" placeholder="Ej. Samael" />
           </div>
         </div>
 
@@ -386,6 +360,18 @@
           <label for="cloudReadUrlInput">Enlace de descarga (Mega, MediaFire, Google Drive, etc.) *</label>
           <input id="cloudReadUrlInput" name="cloudReadUrl" type="url" required placeholder="https://mega.nz/... o https://drive.google.com/..." />
           <span class="hint">No se permiten acortadores (bit.ly, tinyurl, linkvertise, etc.); si se detecta uno, se borra al instante.</span>
+        </div>
+
+        <div class="field">
+          <label for="synopsisInput">Sinopsis</label>
+          <textarea id="synopsisInput" name="synopsis" placeholder="Breve descripción de la historia..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="coverInput">Portada * (sube imagen o pega URL)</label>
+          <input id="coverInput" name="cover" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png" />
+          <input id="coverUrlInput" name="coverUrl" type="url" placeholder="O pega URL de portada (https://...)" style="margin-top: 6px;" />
+          <span class="hint">Obligatoria: selecciona una imagen o ingresa un enlace directo de portada.</span>
         </div>
 
         <div id="uploadKeyField" class="field" style="display: none;">
@@ -397,7 +383,7 @@
 
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
           <button id="cancelUploadBtn" type="button">Cancelar</button>
-          <button id="submitUploadBtn" class="btn btn-primary" type="submit">Publicar</button>
+          <button id="submitUploadBtn" class="btn btn-primary" type="submit">Publicar cómic</button>
         </div>
       </form>
     </div>
@@ -485,20 +471,26 @@
 
       <div class="inline-create-box">
         <strong style="display: block; margin-bottom: 8px; font-size: 0.92rem;">Agregar grapa a esta carpeta</strong>
-        <form id="quickIssueForm">
+        <form id="quickIssueForm" enctype="multipart/form-data">
           <div class="form-grid">
             <div class="field" style="margin-bottom: 8px;">
               <label for="quickIssueNumber">Número (#)</label>
-              <input id="quickIssueNumber" type="text" placeholder="Ej. 1" />
+              <input id="quickIssueNumber" name="issueNumber" type="text" placeholder="Ej. 1" />
             </div>
             <div class="field" style="margin-bottom: 8px;">
               <label for="quickIssueTitle">Título (opcional)</label>
-              <input id="quickIssueTitle" type="text" placeholder="Ej. Capítulo 1" />
+              <input id="quickIssueTitle" name="title" type="text" placeholder="Ej. Capítulo 1" />
             </div>
           </div>
           <div class="field" style="margin-bottom: 8px;">
             <label for="quickIssueUrl">Enlace de descarga directo *</label>
-            <input id="quickIssueUrl" type="url" required placeholder="https://mega.nz/..." />
+            <input id="quickIssueUrl" name="cloudReadUrl" type="url" required placeholder="https://mega.nz/..." />
+          </div>
+          <div class="field" style="margin-bottom: 8px;">
+            <label for="quickIssueCoverFile">Portada / carátula de la grapa * (sube imagen o pega URL)</label>
+            <input id="quickIssueCoverFile" name="cover" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png" />
+            <input id="quickIssueCoverUrl" name="coverUrl" type="url" placeholder="O pega URL de portada de la grapa (https://...)" style="margin-top: 6px;" />
+            <span class="hint">Obligatoria: esta carátula se mostrará junto a la grapa dentro de la carpeta.</span>
           </div>
           <p id="quickIssueStatus" class="status-msg" style="margin-bottom: 8px;"></p>
           <div style="display: flex; justify-content: flex-end;">
@@ -592,12 +584,6 @@
     const cancelUploadBtn = document.getElementById('cancelUploadBtn');
     const uploadModal = document.getElementById('uploadModal');
     const uploadForm = document.getElementById('uploadForm');
-    const entryTypeSelect = document.getElementById('entryTypeSelect');
-    const folderSelectField = document.getElementById('folderSelectField');
-    const folderSelectInput = document.getElementById('folderSelectInput');
-    const issueFields = document.getElementById('issueFields');
-    const comicFields = document.getElementById('comicFields');
-    const titleInput = document.getElementById('titleInput');
     const cloudReadUrlInput = document.getElementById('cloudReadUrlInput');
     const coverInput = document.getElementById('coverInput');
     const coverUrlInput = document.getElementById('coverUrlInput');
@@ -627,6 +613,8 @@
     const quickIssueNumber = document.getElementById('quickIssueNumber');
     const quickIssueTitle = document.getElementById('quickIssueTitle');
     const quickIssueUrl = document.getElementById('quickIssueUrl');
+    const quickIssueCoverFile = document.getElementById('quickIssueCoverFile');
+    const quickIssueCoverUrl = document.getElementById('quickIssueCoverUrl');
     const quickIssueStatus = document.getElementById('quickIssueStatus');
 
     const reportModal = document.getElementById('reportModal');
@@ -684,9 +672,13 @@
         quickIssueUrl.value = '';
         quickIssueStatus.textContent = 'Acortador detectado: se borró automáticamente.';
       }
+      if (isShortenerUrl(quickIssueCoverUrl.value)) {
+        quickIssueCoverUrl.value = '';
+        quickIssueStatus.textContent = 'Acortador detectado en la portada de la grapa: se borró automáticamente.';
+      }
     }
 
-    [cloudReadUrlInput, coverUrlInput, folderCoverUrlInput, quickIssueUrl].forEach((input) => {
+    [cloudReadUrlInput, coverUrlInput, folderCoverUrlInput, quickIssueUrl, quickIssueCoverUrl].forEach((input) => {
       input.addEventListener('input', purgeIfShortener);
       input.addEventListener('paste', () => setTimeout(purgeIfShortener, 0));
     });
@@ -723,33 +715,6 @@
         listEl.appendChild(opt);
       });
     }
-
-    function syncFolderDropdown() {
-      const folders = allComics.filter((item) => item.isFolder);
-      const prev = folderSelectInput.value;
-      folderSelectInput.innerHTML = '<option value="">Selecciona una carpeta...</option>';
-      folders.forEach((f) => {
-        const opt = document.createElement('option');
-        opt.value = f.id;
-        const count = Array.isArray(f.issues) ? f.issues.length : 0;
-        opt.textContent = `${f.title} (${count} ${count === 1 ? 'grapa' : 'grapas'})`;
-        folderSelectInput.appendChild(opt);
-      });
-      if (folders.some((f) => f.id === prev)) {
-        folderSelectInput.value = prev;
-      }
-    }
-
-    function syncEntryTypeUI() {
-      const isIssue = entryTypeSelect.value === 'issue';
-      folderSelectField.style.display = isIssue ? 'flex' : 'none';
-      issueFields.style.display = isIssue ? 'block' : 'none';
-      comicFields.style.display = isIssue ? 'none' : 'block';
-      titleInput.required = !isIssue;
-      folderSelectInput.required = isIssue;
-    }
-
-    entryTypeSelect.addEventListener('change', syncEntryTypeUI);
 
     function renderComics(list) {
       counter.textContent = `${list.length} ${list.length === 1 ? 'elemento' : 'elementos'}`;
@@ -848,8 +813,6 @@
       populateDatalist(publishersList, pubs);
       populateDatalist(charactersList, chars);
       populateDatalist(collectionsList, cols);
-
-      syncFolderDropdown();
     }
 
     function toggleModal(modalEl, open) {
@@ -871,11 +834,19 @@
           const numLabel = iss.issueNumber ? `#${escapeHtml(iss.issueNumber)}` : `#${idx + 1}`;
           const titleLabel = escapeHtml(iss.title || `${folder.title} ${numLabel}`);
           const byLabel = escapeHtml(iss.uploadedBy || 'Comunidad');
+          const issueCover = iss.coverUrl || folder.coverUrl || '';
+          const coverTag = issueCover
+            ? `<img class="issue-cover" src="${escapeHtml(issueCover)}" alt="${titleLabel}" loading="lazy" />`
+            : `<div class="issue-cover"></div>`;
+
           return `
             <div class="issue-item">
-              <div class="issue-meta">
-                <strong>${numLabel} — ${titleLabel}</strong>
-                <span>Subido por ${byLabel}</span>
+              <div class="issue-left">
+                ${coverTag}
+                <div class="issue-meta">
+                  <strong>${numLabel} — ${titleLabel}</strong>
+                  <span>Subido por ${byLabel}</span>
+                </div>
               </div>
               <a class="btn btn-primary" href="${escapeHtml(iss.cloudReadUrl)}" target="_blank" rel="noopener noreferrer">Descargar</a>
             </div>
@@ -926,8 +897,16 @@
         return;
       }
 
+      const hasCoverFile = Boolean(quickIssueCoverFile.files && quickIssueCoverFile.files.length > 0);
+      const hasCoverUrl = Boolean(quickIssueCoverUrl.value.trim());
+      if (!hasCoverFile && !hasCoverUrl) {
+        quickIssueStatus.textContent = 'La portada/carátula de la grapa es obligatoria: sube una imagen o pega una URL.';
+        return;
+      }
+
       try {
-        const headers = { 'Content-Type': 'application/json' };
+        const formData = new FormData(quickIssueForm);
+        const headers = {};
         if (requiresUploadKey && uploadKeyInput.value.trim()) {
           headers['x-upload-key'] = uploadKeyInput.value.trim();
         }
@@ -935,11 +914,7 @@
         const res = await fetch(`/api/folders/${encodeURIComponent(activeFolderId)}/issues`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({
-            issueNumber: quickIssueNumber.value.trim(),
-            title: quickIssueTitle.value.trim(),
-            cloudReadUrl: url
-          })
+          body: formData
         });
         const data = await res.json();
         if (!res.ok) {
@@ -950,12 +925,11 @@
         allComics = allComics.map((item) =>
           item.id === activeFolderId ? { ...data.folder, isFolder: true } : item
         );
-        syncFolderDropdown();
         applyFilters();
         renderFolderIssues(data.folder);
         quickIssueForm.reset();
         quickIssueStatus.style.color = '#86efac';
-        quickIssueStatus.textContent = 'Grapa añadida.';
+        quickIssueStatus.textContent = 'Grapa añadida con su portada.';
         setTimeout(() => {
           quickIssueStatus.style.color = '';
           quickIssueStatus.textContent = '';
@@ -1009,11 +983,13 @@
           throw new Error(data.error || 'No se pudo crear la carpeta.');
         }
 
-        allComics.unshift({ ...data.folder, isFolder: true });
+        const createdFolder = { ...data.folder, isFolder: true };
+        allComics.unshift(createdFolder);
         syncCatalogMetadata();
         applyFilters();
         createFolderForm.reset();
         toggleModal(createFolderModal, false);
+        openFolderModal(createdFolder.id);
       } catch (err) {
         createFolderStatus.textContent = err.message;
       } finally {
@@ -1128,7 +1104,6 @@
 
     openUploadBtn.addEventListener('click', () => {
       uploadStatus.textContent = '';
-      syncEntryTypeUI();
       toggleModal(uploadModal, true);
     });
     closeUploadBtn.addEventListener('click', () => toggleModal(uploadModal, false));
@@ -1142,25 +1117,16 @@
       purgeIfShortener();
       uploadStatus.textContent = '';
 
-      const isIssue = entryTypeSelect.value === 'issue';
-
       if (!cloudReadUrlInput.value.trim()) {
         uploadStatus.textContent = 'Debes ingresar un enlace de descarga válido.';
         return;
       }
 
-      if (isIssue) {
-        if (!folderSelectInput.value) {
-          uploadStatus.textContent = 'Selecciona la carpeta en la que irá esta grapa.';
-          return;
-        }
-      } else {
-        const hasCoverFile = Boolean(coverInput.files && coverInput.files.length > 0);
-        const hasCoverUrl = Boolean(coverUrlInput.value.trim());
-        if (!hasCoverFile && !hasCoverUrl) {
-          uploadStatus.textContent = 'La portada es obligatoria: sube una imagen o pega una URL de portada.';
-          return;
-        }
+      const hasCoverFile = Boolean(coverInput.files && coverInput.files.length > 0);
+      const hasCoverUrl = Boolean(coverUrlInput.value.trim());
+      if (!hasCoverFile && !hasCoverUrl) {
+        uploadStatus.textContent = 'La portada es obligatoria: sube una imagen o pega una URL de portada.';
+        return;
       }
 
       uploadStatus.textContent = 'Publicando en el catálogo...';
@@ -1187,18 +1153,13 @@
           throw new Error(data.error || 'No se pudo publicar.');
         }
 
-        if (data.addedToFolder && data.folder) {
-          allComics = allComics.map((item) =>
-            item.id === data.folder.id ? { ...data.folder, isFolder: true } : item
-          );
-        } else if (data.comic) {
+        if (data.comic) {
           allComics.unshift(data.comic);
         }
 
         syncCatalogMetadata();
         applyFilters();
         uploadForm.reset();
-        syncEntryTypeUI();
         toggleModal(false);
       } catch (err) {
         uploadStatus.textContent = err.message;
@@ -1209,7 +1170,6 @@
 
     async function init() {
       syncAdminButtonText();
-      syncEntryTypeUI();
       const [comicsRes, metaRes] = await Promise.all([
         fetch('/api/comics'),
         fetch('/api/meta')
