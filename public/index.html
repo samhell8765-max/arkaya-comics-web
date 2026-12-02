@@ -270,12 +270,10 @@
       font-size: 0.78rem;
       color: var(--muted, #9ca3af);
     }
-    .inline-create-box {
-      background: var(--surface-2, #1d2028);
-      border: 1px solid var(--border, #2a2e39);
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 14px;
+    .issue-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
   </style>
 </head>
@@ -289,6 +287,7 @@
       <div class="header-actions">
         <button id="openUploadBtn" class="btn btn-primary" type="button">+ Compartir enlace</button>
         <button id="openCreateFolderBtn" type="button">+ Nueva carpeta</button>
+        <button id="openAddIssueBtn" type="button">+ Agregar grapa</button>
         <button id="adminModeBtn" type="button">Admin</button>
         <span id="counter" class="badge">Cargando...</span>
       </div>
@@ -453,6 +452,56 @@
     </div>
   </div>
 
+  <!-- Modal para agregar grapa a una carpeta -->
+  <div id="addIssueModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Agregar grapa a una carpeta</h2>
+        <button id="closeAddIssueBtn" type="button">✕</button>
+      </div>
+
+      <form id="addIssueForm" enctype="multipart/form-data">
+        <div class="field">
+          <label for="issueFolderSelect">Carpeta de destino *</label>
+          <select id="issueFolderSelect" required>
+            <option value="">Selecciona una carpeta...</option>
+          </select>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="issueNumberInput">Número (#)</label>
+            <input id="issueNumberInput" name="issueNumber" type="text" placeholder="Ej. 1" />
+          </div>
+          <div class="field">
+            <label for="issueTitleInput">Título (opcional)</label>
+            <input id="issueTitleInput" name="title" type="text" placeholder="Ej. Capítulo 1" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="issueUrlInput">Enlace de descarga directo *</label>
+          <input id="issueUrlInput" name="cloudReadUrl" type="url" required placeholder="https://mega.nz/..." />
+          <span class="hint">No se permiten acortadores; si se detecta uno, se borra al instante.</span>
+        </div>
+
+        <div class="field">
+          <label for="issueCoverFile">Portada / carátula de la grapa * (sube imagen o pega URL)</label>
+          <input id="issueCoverFile" name="cover" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png" />
+          <input id="issueCoverUrl" name="coverUrl" type="url" placeholder="O pega URL de portada de la grapa (https://...)" style="margin-top: 6px;" />
+          <span class="hint">Obligatoria: esta carátula se mostrará junto a la grapa dentro de la carpeta.</span>
+        </div>
+
+        <p id="addIssueStatus" class="status-msg"></p>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="cancelAddIssueBtn" type="button">Cancelar</button>
+          <button id="submitAddIssueBtn" class="btn btn-primary" type="submit">+ Subir grapa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal para ver y descargar grapas de una carpeta -->
   <div id="folderModal" class="modal-backdrop" aria-hidden="true">
     <div class="modal">
@@ -467,36 +516,6 @@
           <div id="folderModalBadges" class="badges" style="margin-bottom: 8px;"></div>
           <p id="folderModalSynopsis" class="hint" style="font-size: 0.88rem; line-height: 1.45;"></p>
         </div>
-      </div>
-
-      <div class="inline-create-box">
-        <strong style="display: block; margin-bottom: 8px; font-size: 0.92rem;">Agregar grapa a esta carpeta</strong>
-        <form id="quickIssueForm" enctype="multipart/form-data">
-          <div class="form-grid">
-            <div class="field" style="margin-bottom: 8px;">
-              <label for="quickIssueNumber">Número (#)</label>
-              <input id="quickIssueNumber" name="issueNumber" type="text" placeholder="Ej. 1" />
-            </div>
-            <div class="field" style="margin-bottom: 8px;">
-              <label for="quickIssueTitle">Título (opcional)</label>
-              <input id="quickIssueTitle" name="title" type="text" placeholder="Ej. Capítulo 1" />
-            </div>
-          </div>
-          <div class="field" style="margin-bottom: 8px;">
-            <label for="quickIssueUrl">Enlace de descarga directo *</label>
-            <input id="quickIssueUrl" name="cloudReadUrl" type="url" required placeholder="https://mega.nz/..." />
-          </div>
-          <div class="field" style="margin-bottom: 8px;">
-            <label for="quickIssueCoverFile">Portada / carátula de la grapa * (sube imagen o pega URL)</label>
-            <input id="quickIssueCoverFile" name="cover" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png" />
-            <input id="quickIssueCoverUrl" name="coverUrl" type="url" placeholder="O pega URL de portada de la grapa (https://...)" style="margin-top: 6px;" />
-            <span class="hint">Obligatoria: esta carátula se mostrará junto a la grapa dentro de la carpeta.</span>
-          </div>
-          <p id="quickIssueStatus" class="status-msg" style="margin-bottom: 8px;"></p>
-          <div style="display: flex; justify-content: flex-end;">
-            <button type="submit" class="btn btn-primary">+ Subir grapa</button>
-          </div>
-        </form>
       </div>
 
       <h3 style="font-size: 1rem;">Grapas disponibles (<span id="folderIssuesCount">0</span>)</h3>
@@ -578,6 +597,7 @@
 
     const openUploadBtn = document.getElementById('openUploadBtn');
     const openCreateFolderBtn = document.getElementById('openCreateFolderBtn');
+    const openAddIssueBtn = document.getElementById('openAddIssueBtn');
     const adminModeBtn = document.getElementById('adminModeBtn');
 
     const closeUploadBtn = document.getElementById('closeUploadBtn');
@@ -601,6 +621,19 @@
     const createFolderStatus = document.getElementById('createFolderStatus');
     const submitCreateFolderBtn = document.getElementById('submitCreateFolderBtn');
 
+    const addIssueModal = document.getElementById('addIssueModal');
+    const closeAddIssueBtn = document.getElementById('closeAddIssueBtn');
+    const cancelAddIssueBtn = document.getElementById('cancelAddIssueBtn');
+    const addIssueForm = document.getElementById('addIssueForm');
+    const issueFolderSelect = document.getElementById('issueFolderSelect');
+    const issueNumberInput = document.getElementById('issueNumberInput');
+    const issueTitleInput = document.getElementById('issueTitleInput');
+    const issueUrlInput = document.getElementById('issueUrlInput');
+    const issueCoverFile = document.getElementById('issueCoverFile');
+    const issueCoverUrl = document.getElementById('issueCoverUrl');
+    const addIssueStatus = document.getElementById('addIssueStatus');
+    const submitAddIssueBtn = document.getElementById('submitAddIssueBtn');
+
     const folderModal = document.getElementById('folderModal');
     const closeFolderModalBtn = document.getElementById('closeFolderModalBtn');
     const folderModalTitle = document.getElementById('folderModalTitle');
@@ -609,13 +642,6 @@
     const folderModalSynopsis = document.getElementById('folderModalSynopsis');
     const folderIssuesCount = document.getElementById('folderIssuesCount');
     const folderIssuesList = document.getElementById('folderIssuesList');
-    const quickIssueForm = document.getElementById('quickIssueForm');
-    const quickIssueNumber = document.getElementById('quickIssueNumber');
-    const quickIssueTitle = document.getElementById('quickIssueTitle');
-    const quickIssueUrl = document.getElementById('quickIssueUrl');
-    const quickIssueCoverFile = document.getElementById('quickIssueCoverFile');
-    const quickIssueCoverUrl = document.getElementById('quickIssueCoverUrl');
-    const quickIssueStatus = document.getElementById('quickIssueStatus');
 
     const reportModal = document.getElementById('reportModal');
     const closeReportBtn = document.getElementById('closeReportBtn');
@@ -668,17 +694,17 @@
         folderCoverUrlInput.value = '';
         createFolderStatus.textContent = 'Acortador detectado en la portada de la carpeta: se borró automáticamente.';
       }
-      if (isShortenerUrl(quickIssueUrl.value)) {
-        quickIssueUrl.value = '';
-        quickIssueStatus.textContent = 'Acortador detectado: se borró automáticamente.';
+      if (isShortenerUrl(issueUrlInput.value)) {
+        issueUrlInput.value = '';
+        addIssueStatus.textContent = 'Acortador detectado: se borró automáticamente.';
       }
-      if (isShortenerUrl(quickIssueCoverUrl.value)) {
-        quickIssueCoverUrl.value = '';
-        quickIssueStatus.textContent = 'Acortador detectado en la portada de la grapa: se borró automáticamente.';
+      if (isShortenerUrl(issueCoverUrl.value)) {
+        issueCoverUrl.value = '';
+        addIssueStatus.textContent = 'Acortador detectado en la portada de la grapa: se borró automáticamente.';
       }
     }
 
-    [cloudReadUrlInput, coverUrlInput, folderCoverUrlInput, quickIssueUrl, quickIssueCoverUrl].forEach((input) => {
+    [cloudReadUrlInput, coverUrlInput, folderCoverUrlInput, issueUrlInput, issueCoverUrl].forEach((input) => {
       input.addEventListener('input', purgeIfShortener);
       input.addEventListener('paste', () => setTimeout(purgeIfShortener, 0));
     });
@@ -714,6 +740,24 @@
         opt.value = val;
         listEl.appendChild(opt);
       });
+    }
+
+    function syncFolderDropdown(preferredId = '') {
+      const folders = allComics.filter((item) => item.isFolder);
+      const target = preferredId || issueFolderSelect.value;
+      issueFolderSelect.innerHTML = '<option value="">Selecciona una carpeta...</option>';
+      folders.forEach((f) => {
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        const count = Array.isArray(f.issues) ? f.issues.length : 0;
+        opt.textContent = `${f.title} (${count} ${count === 1 ? 'grapa' : 'grapas'})`;
+        issueFolderSelect.appendChild(opt);
+      });
+      if (folders.some((f) => f.id === target)) {
+        issueFolderSelect.value = target;
+      } else if (folders.length === 1) {
+        issueFolderSelect.value = folders[0].id;
+      }
     }
 
     function renderComics(list) {
@@ -813,6 +857,8 @@
       populateDatalist(publishersList, pubs);
       populateDatalist(charactersList, chars);
       populateDatalist(collectionsList, cols);
+
+      syncFolderDropdown();
     }
 
     function toggleModal(modalEl, open) {
@@ -829,6 +875,8 @@
         return;
       }
 
+      const showDelete = isAdminActive();
+
       folderIssuesList.innerHTML = issues
         .map((iss, idx) => {
           const numLabel = iss.issueNumber ? `#${escapeHtml(iss.issueNumber)}` : `#${idx + 1}`;
@@ -839,6 +887,10 @@
             ? `<img class="issue-cover" src="${escapeHtml(issueCover)}" alt="${titleLabel}" loading="lazy" />`
             : `<div class="issue-cover"></div>`;
 
+          const deleteIssueBtn = showDelete && iss.id
+            ? `<button type="button" class="btn-danger" onclick="deleteIssue('${escapeHtml(folder.id)}', '${escapeHtml(iss.id)}')">Eliminar</button>`
+            : '';
+
           return `
             <div class="issue-item">
               <div class="issue-left">
@@ -848,7 +900,10 @@
                   <span>Subido por ${byLabel}</span>
                 </div>
               </div>
-              <a class="btn btn-primary" href="${escapeHtml(iss.cloudReadUrl)}" target="_blank" rel="noopener noreferrer">Descargar</a>
+              <div class="issue-actions">
+                <a class="btn btn-primary" href="${escapeHtml(iss.cloudReadUrl)}" target="_blank" rel="noopener noreferrer">Descargar</a>
+                ${deleteIssueBtn}
+              </div>
             </div>
           `;
         })
@@ -868,8 +923,6 @@
         <span class="badge">${escapeHtml(folder.character || 'Varios')}</span>
         <span class="badge">${escapeHtml(folder.collection || 'Grapas')}</span>
       `;
-      quickIssueStatus.textContent = '';
-      quickIssueForm.reset();
       renderFolderIssues(folder);
       toggleModal(folderModal, true);
     };
@@ -885,33 +938,89 @@
       }
     });
 
-    quickIssueForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!activeFolderId) return;
-      purgeIfShortener();
-      quickIssueStatus.textContent = '';
-
-      const url = quickIssueUrl.value.trim();
-      if (!url) {
-        quickIssueStatus.textContent = 'Ingresa un enlace de descarga válido.';
-        return;
-      }
-
-      const hasCoverFile = Boolean(quickIssueCoverFile.files && quickIssueCoverFile.files.length > 0);
-      const hasCoverUrl = Boolean(quickIssueCoverUrl.value.trim());
-      if (!hasCoverFile && !hasCoverUrl) {
-        quickIssueStatus.textContent = 'La portada/carátula de la grapa es obligatoria: sube una imagen o pega una URL.';
-        return;
-      }
+    window.deleteIssue = async function (folderId, issueId) {
+      const adminKey = sessionStorage.getItem('comics_admin_key') || '';
+      if (!adminKey) return;
+      if (!confirm('¿Seguro que quieres eliminar esta grapa de forma permanente?')) return;
 
       try {
-        const formData = new FormData(quickIssueForm);
+        const res = await fetch(
+          `/api/folders/${encodeURIComponent(folderId)}/issues/${encodeURIComponent(issueId)}`,
+          {
+            method: 'DELETE',
+            headers: { 'x-admin-key': adminKey }
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'No se pudo eliminar la grapa.');
+          if (res.status === 401) {
+            sessionStorage.removeItem('comics_admin_key');
+            syncAdminButtonText();
+            applyFilters();
+          }
+          return;
+        }
+
+        allComics = allComics.map((item) =>
+          item.id === folderId ? { ...data.folder, isFolder: true } : item
+        );
+        syncFolderDropdown();
+        applyFilters();
+        if (activeFolderId === folderId) {
+          renderFolderIssues(data.folder);
+        }
+      } catch (_) {
+        alert('Error de red al intentar eliminar la grapa.');
+      }
+    };
+
+    openAddIssueBtn.addEventListener('click', () => {
+      addIssueStatus.textContent = '';
+      syncFolderDropdown(activeFolderId || '');
+      toggleModal(addIssueModal, true);
+    });
+    closeAddIssueBtn.addEventListener('click', () => toggleModal(addIssueModal, false));
+    cancelAddIssueBtn.addEventListener('click', () => toggleModal(addIssueModal, false));
+    addIssueModal.addEventListener('click', (e) => {
+      if (e.target === addIssueModal) toggleModal(addIssueModal, false);
+    });
+
+    addIssueForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      purgeIfShortener();
+      addIssueStatus.textContent = '';
+
+      const targetFolderId = issueFolderSelect.value;
+      if (!targetFolderId) {
+        addIssueStatus.textContent = 'Selecciona la carpeta en la que irá la grapa.';
+        return;
+      }
+
+      const url = issueUrlInput.value.trim();
+      if (!url) {
+        addIssueStatus.textContent = 'Ingresa un enlace de descarga válido.';
+        return;
+      }
+
+      const hasCoverFile = Boolean(issueCoverFile.files && issueCoverFile.files.length > 0);
+      const hasCoverUrl = Boolean(issueCoverUrl.value.trim());
+      if (!hasCoverFile && !hasCoverUrl) {
+        addIssueStatus.textContent = 'La portada/carátula de la grapa es obligatoria: sube una imagen o pega una URL.';
+        return;
+      }
+
+      submitAddIssueBtn.disabled = true;
+      addIssueStatus.textContent = 'Subiendo grapa...';
+
+      try {
+        const formData = new FormData(addIssueForm);
         const headers = {};
         if (requiresUploadKey && uploadKeyInput.value.trim()) {
           headers['x-upload-key'] = uploadKeyInput.value.trim();
         }
 
-        const res = await fetch(`/api/folders/${encodeURIComponent(activeFolderId)}/issues`, {
+        const res = await fetch(`/api/folders/${encodeURIComponent(targetFolderId)}/issues`, {
           method: 'POST',
           headers,
           body: formData
@@ -923,20 +1032,19 @@
         }
 
         allComics = allComics.map((item) =>
-          item.id === activeFolderId ? { ...data.folder, isFolder: true } : item
+          item.id === targetFolderId ? { ...data.folder, isFolder: true } : item
         );
+        syncFolderDropdown(targetFolderId);
         applyFilters();
-        renderFolderIssues(data.folder);
-        quickIssueForm.reset();
-        quickIssueStatus.style.color = '#86efac';
-        quickIssueStatus.textContent = 'Grapa añadida con su portada.';
-        setTimeout(() => {
-          quickIssueStatus.style.color = '';
-          quickIssueStatus.textContent = '';
-        }, 1200);
+        if (activeFolderId === targetFolderId) {
+          renderFolderIssues(data.folder);
+        }
+        addIssueForm.reset();
+        toggleModal(addIssueModal, false);
       } catch (err) {
-        quickIssueStatus.style.color = '';
-        quickIssueStatus.textContent = err.message;
+        addIssueStatus.textContent = err.message;
+      } finally {
+        submitAddIssueBtn.disabled = false;
       }
     });
 
@@ -986,10 +1094,10 @@
         const createdFolder = { ...data.folder, isFolder: true };
         allComics.unshift(createdFolder);
         syncCatalogMetadata();
+        syncFolderDropdown(createdFolder.id);
         applyFilters();
         createFolderForm.reset();
         toggleModal(createFolderModal, false);
-        openFolderModal(createdFolder.id);
       } catch (err) {
         createFolderStatus.textContent = err.message;
       } finally {
@@ -1061,6 +1169,10 @@
         sessionStorage.removeItem('comics_admin_key');
         syncAdminButtonText();
         applyFilters();
+        if (activeFolderId) {
+          const folder = allComics.find((item) => item.id === activeFolderId && item.isFolder);
+          if (folder) renderFolderIssues(folder);
+        }
         return;
       }
 
@@ -1069,6 +1181,10 @@
         sessionStorage.setItem('comics_admin_key', key.trim());
         syncAdminButtonText();
         applyFilters();
+        if (activeFolderId) {
+          const folder = allComics.find((item) => item.id === activeFolderId && item.isFolder);
+          if (folder) renderFolderIssues(folder);
+        }
       }
     });
 
@@ -1095,6 +1211,10 @@
         }
 
         allComics = allComics.filter((c) => c.id !== id);
+        if (activeFolderId === id) {
+          activeFolderId = null;
+          toggleModal(folderModal, false);
+        }
         syncCatalogMetadata();
         applyFilters();
       } catch (_) {
