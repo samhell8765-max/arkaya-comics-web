@@ -6,6 +6,7 @@ const multer = require('multer');
 const app = express();
 const PORT = process.env.PORT || process.env.COMICS_PORT || 3050;
 const DATA_PATH = path.join(__dirname, 'data', 'comics.json');
+const FOLDERS_PATH = path.join(__dirname, 'data', 'folders.json');
 const REPORTS_PATH = path.join(__dirname, 'data', 'reports.json');
 const STORAGE_PATH = path.join(__dirname, 'storage');
 const UPLOAD_KEY = process.env.UPLOAD_KEY || '';
@@ -15,7 +16,6 @@ const MAX_COVER_SIZE = 10 * 1024 * 1024; // 10 MB máximo para portada
 const IMAGE_EXTS = new Set(['.webp', '.jpg', '.jpeg', '.png']);
 const VALID_REPORT_REASONS = new Set(['broken_link', 'inappropriate_content']);
 
-// Dominios acortadores comunes (se comprueba dominio exacto y subdominios)
 const SHORTENER_DOMAINS = new Set([
   'bit.ly',
   'j.mp',
@@ -56,40 +56,46 @@ const SHORTENER_DOMAINS = new Set([
 fs.mkdirSync(path.dirname(DATA_PATH), { recursive: true });
 fs.mkdirSync(STORAGE_PATH, { recursive: true });
 
-function readComics() {
+function readJsonArray(filePath, label) {
   try {
-    if (!fs.existsSync(DATA_PATH)) return [];
-    const raw = fs.readFileSync(DATA_PATH, 'utf8');
+    if (!fs.existsSync(filePath)) return [];
+    const raw = fs.readFileSync(filePath, 'utf8');
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
-    console.error('[ComicsWeb] Error leyendo comics.json:', err.message);
+    console.error(`[ComicsWeb] Error leyendo ${label}:`, err.message);
     return [];
   }
+}
+
+function writeJsonArray(filePath, data) {
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tempPath, filePath);
+}
+
+function readComics() {
+  return readJsonArray(DATA_PATH, 'comics.json');
 }
 
 function writeComics(comics) {
-  const tempPath = `${DATA_PATH}.tmp`;
-  fs.writeFileSync(tempPath, JSON.stringify(comics, null, 2), 'utf8');
-  fs.renameSync(tempPath, DATA_PATH);
+  writeJsonArray(DATA_PATH, comics);
+}
+
+function readFolders() {
+  return readJsonArray(FOLDERS_PATH, 'folders.json');
+}
+
+function writeFolders(folders) {
+  writeJsonArray(FOLDERS_PATH, folders);
 }
 
 function readReports() {
-  try {
-    if (!fs.existsSync(REPORTS_PATH)) return [];
-    const raw = fs.readFileSync(REPORTS_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    console.error('[ComicsWeb] Error leyendo reports.json:', err.message);
-    return [];
-  }
+  return readJsonArray(REPORTS_PATH, 'reports.json');
 }
 
 function writeReports(reports) {
-  const tempPath = `${REPORTS_PATH}.tmp`;
-  fs.writeFileSync(tempPath, JSON.stringify(reports, null, 2), 'utf8');
-  fs.renameSync(tempPath, REPORTS_PATH);
+  writeJsonArray(REPORTS_PATH, reports);
 }
 
 function slugify(text) {
@@ -145,7 +151,8 @@ function validateHttpUrl(rawUrl) {
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     if (!req.uploadFolderName) {
-      const baseSlug = slugify(req.body?.title) || 'comic';
+      const baseName = req.body?.title || req.body?.folderTitle || 'comic';
+      const baseSlug = slugify(baseName) || 'comic';
       req.uploadFolderName = `${baseSlug}-${Date.now().toString(36)}`;
     }
     const targetDir = path.join(STORAGE_PATH, req.uploadFolderName);
@@ -173,20 +180,38 @@ const upload = multer({
   }
 });
 
+function hasValidUploadKey(req) {
+  if (!UPLOAD_KEY) return true;
+  const provided = req.get('x-upload-key') || '';
+  return provided === UPLOAD_KEY;
+}
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/media', express.static(STORAGE_PATH));
 
 app.get('/api/meta', (req, res) => {
   const comics = readComics();
-  const publishers = [...new Set(comics.map((c) => c.publisher).filter(Boolean))].sort();
-  const characters = [...new Set(comics.map((c) => c.character).filter(Boolean))].sort();
-  const collections = [...new Set(comics.map((c) => c.collection).filter(Boolean))].sort();
+  const folders = readFolders();
+  const allItems = [...comics, ...folders];
+
+  const publishers = [...new Set(allItems.map((c) => c.publisher).filter(Boolean))].sort();
+  const characters = [...new Set(allItems.map((c) => c.character).filter(Boolean))].sort();
+  const collections = [...new Set(allItems.map((c) => c.collection).filter(Boolean))].sort();
 
   res.json({
     publishers,
     characters,
     collections,
+    folders: folders.map((f) => ({
+      id: f.id,
+      title: f.title,
+      publisher: f.publisher,
+      character: f.character,
+      collection: f.collection,
+      coverUrl: f.coverUrl,
+      issueCount: Array.isArray(f.issues) ? f.issues.length : 0
+    })),
     requiresUploadKey: Boolean(UPLOAD_KEY),
     adminEnabled: Boolean(ADMIN_KEY)
   });
@@ -194,7 +219,14 @@ app.get('/api/meta', (req, res) => {
 
 app.get('/api/comics', (req, res) => {
   const { publisher, character, collection, q } = req.query;
-  let list = readComics();
+  const comics = readComics();
+  const folders = readFolders().map((f) => ({
+    ...f,
+    isFolder: true,
+    issues: Array.isArray(f.issues) ? f.issues : []
+  }));
+
+  let list = [...folders, ...comics];
 
   if (publisher && publisher !== 'all') {
     list = list.filter((c) => String(c.publisher || '').toLowerCase() === String(publisher).toLowerCase());
@@ -207,13 +239,22 @@ app.get('/api/comics', (req, res) => {
   }
   if (q && String(q).trim()) {
     const needle = String(q).trim().toLowerCase();
-    list = list.filter(
-      (c) =>
+    list = list.filter((c) => {
+      const issueMatch = Array.isArray(c.issues)
+        ? c.issues.some(
+            (iss) =>
+              String(iss.title || '').toLowerCase().includes(needle) ||
+              String(iss.issueNumber || '').toLowerCase().includes(needle)
+          )
+        : false;
+      return (
+        issueMatch ||
         String(c.title || '').toLowerCase().includes(needle) ||
         String(c.character || '').toLowerCase().includes(needle) ||
         String(c.collection || '').toLowerCase().includes(needle) ||
         String(c.publisher || '').toLowerCase().includes(needle)
-    );
+      );
+    });
   }
 
   res.json({ total: list.length, comics: list });
@@ -221,18 +262,141 @@ app.get('/api/comics', (req, res) => {
 
 app.get('/api/comics/:id', (req, res) => {
   const comic = readComics().find((c) => c.id === req.params.id);
-  if (!comic) {
-    return res.status(404).json({ error: 'Cómic no encontrado' });
+  if (comic) return res.json(comic);
+
+  const folder = readFolders().find((f) => f.id === req.params.id);
+  if (folder) return res.json({ ...folder, isFolder: true });
+
+  return res.status(404).json({ error: 'Elemento no encontrado' });
+});
+
+app.post('/api/folders', (req, res) => {
+  if (!hasValidUploadKey(req)) {
+    return res.status(401).json({ error: 'Clave de subida inválida.' });
   }
-  res.json(comic);
+
+  const handler = upload.single('cover');
+  handler(req, res, (err) => {
+    const cleanup = () => {
+      if (req.uploadFolderName) {
+        fs.rmSync(path.join(STORAGE_PATH, req.uploadFolderName), { recursive: true, force: true });
+      }
+    };
+
+    if (err) {
+      cleanup();
+      return res.status(400).json({ error: err.message || 'Error al procesar la portada de la carpeta.' });
+    }
+
+    const title = String(req.body?.title || '').trim();
+    const publisher = String(req.body?.publisher || '').trim() || 'Independiente';
+    const character = String(req.body?.character || '').trim() || 'Varios';
+    const collection = String(req.body?.collection || '').trim() || 'Grapas';
+    const synopsis = String(req.body?.synopsis || '').trim();
+    const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
+    const coverUrlInput = String(req.body?.coverUrl || '').trim();
+    const yearRaw = parseInt(req.body?.year, 10);
+    const year = Number.isFinite(yearRaw) ? yearRaw : new Date().getFullYear();
+
+    if (!title) {
+      cleanup();
+      return res.status(400).json({ error: 'El nombre de la carpeta / serie es obligatorio.' });
+    }
+
+    const coverUrlCheck = validateHttpUrl(coverUrlInput);
+    if (!coverUrlCheck.valid) {
+      cleanup();
+      return res.status(400).json({
+        error: coverUrlCheck.error,
+        blockedShortener: coverUrlCheck.blockedShortener
+      });
+    }
+
+    const folderId = req.uploadFolderName || `folder-${slugify(title) || 'serie'}-${Date.now().toString(36)}`;
+    const coverUrl = req.file ? `/media/${folderId}/${req.file.filename}` : coverUrlCheck.url;
+
+    if (!coverUrl) {
+      cleanup();
+      return res.status(400).json({ error: 'La portada de la carpeta es obligatoria: sube una imagen o pega una URL válida.' });
+    }
+
+    const newFolder = {
+      id: folderId,
+      isFolder: true,
+      title,
+      publisher,
+      character,
+      collection,
+      year,
+      synopsis,
+      uploadedBy,
+      coverUrl,
+      issues: [],
+      createdAt: new Date().toISOString()
+    };
+
+    const folders = readFolders();
+    folders.unshift(newFolder);
+    writeFolders(folders);
+
+    return res.status(201).json({ folder: newFolder });
+  });
+});
+
+app.post('/api/folders/:folderId/issues', (req, res) => {
+  if (!hasValidUploadKey(req)) {
+    return res.status(401).json({ error: 'Clave de subida inválida.' });
+  }
+
+  const folders = readFolders();
+  const folderIndex = folders.findIndex((f) => f.id === req.params.folderId);
+  if (folderIndex === -1) {
+    return res.status(404).json({ error: 'La carpeta seleccionada no existe.' });
+  }
+
+  const folder = folders[folderIndex];
+  const issueNumber = String(req.body?.issueNumber || '').trim();
+  const title = String(req.body?.title || '').trim() || (issueNumber ? `${folder.title} #${issueNumber}` : 'Grapa');
+  const rawCloudUrl = String(req.body?.cloudReadUrl || '').trim();
+  const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
+  const notes = String(req.body?.notes || '').trim();
+
+  const linkCheck = validateHttpUrl(rawCloudUrl);
+  if (!linkCheck.valid) {
+    return res.status(400).json({
+      error: linkCheck.error,
+      blockedShortener: linkCheck.blockedShortener
+    });
+  }
+
+  if (!linkCheck.url) {
+    return res.status(400).json({ error: 'Debes agregar un enlace directo de descarga para la grapa.' });
+  }
+
+  if (!Array.isArray(folder.issues)) {
+    folder.issues = [];
+  }
+
+  const issue = {
+    id: `iss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    issueNumber: issueNumber || String(folder.issues.length + 1),
+    title,
+    cloudReadUrl: linkCheck.url,
+    uploadedBy,
+    notes,
+    createdAt: new Date().toISOString()
+  };
+
+  folder.issues.push(issue);
+  folders[folderIndex] = folder;
+  writeFolders(folders);
+
+  return res.status(201).json({ folder, issue });
 });
 
 app.post('/api/comics', (req, res) => {
-  if (UPLOAD_KEY) {
-    const provided = req.get('x-upload-key') || '';
-    if (provided !== UPLOAD_KEY) {
-      return res.status(401).json({ error: 'Clave de subida inválida.' });
-    }
+  if (!hasValidUploadKey(req)) {
+    return res.status(401).json({ error: 'Clave de subida inválida.' });
   }
 
   const handler = upload.single('cover');
@@ -249,21 +413,8 @@ app.post('/api/comics', (req, res) => {
       return res.status(400).json({ error: err.message || 'Error al procesar la portada.' });
     }
 
-    const title = String(req.body?.title || '').trim();
-    const publisher = String(req.body?.publisher || '').trim() || 'Independiente';
-    const character = String(req.body?.character || '').trim() || 'Varios';
-    const collection = String(req.body?.collection || '').trim() || 'General';
-    const synopsis = String(req.body?.synopsis || '').trim();
-    const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
-    const coverUrlInput = String(req.body?.coverUrl || '').trim();
+    const entryType = String(req.body?.entryType || 'comic').trim();
     const rawCloudUrl = String(req.body?.cloudReadUrl || '').trim();
-    const yearRaw = parseInt(req.body?.year, 10);
-    const year = Number.isFinite(yearRaw) ? yearRaw : new Date().getFullYear();
-
-    if (!title) {
-      cleanup();
-      return res.status(400).json({ error: 'El título del cómic es obligatorio.' });
-    }
 
     const linkCheck = validateHttpUrl(rawCloudUrl);
     if (!linkCheck.valid) {
@@ -279,6 +430,56 @@ app.post('/api/comics', (req, res) => {
       return res.status(400).json({ error: 'Debes agregar un enlace directo de descarga (Mega, MediaFire, Drive, etc.).' });
     }
 
+    // Si se eligió subir una grapa dentro de una carpeta existente
+    if (entryType === 'issue') {
+      cleanup();
+      const targetFolderId = String(req.body?.folderId || '').trim();
+      const folders = readFolders();
+      const folderIndex = folders.findIndex((f) => f.id === targetFolderId);
+      if (folderIndex === -1) {
+        return res.status(400).json({ error: 'Selecciona una carpeta válida para la grapa.' });
+      }
+
+      const folder = folders[folderIndex];
+      const issueNumber = String(req.body?.issueNumber || '').trim();
+      const title = String(req.body?.title || '').trim() || (issueNumber ? `${folder.title} #${issueNumber}` : 'Grapa');
+      const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
+      const notes = String(req.body?.synopsis || '').trim();
+
+      if (!Array.isArray(folder.issues)) folder.issues = [];
+
+      const issue = {
+        id: `iss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        issueNumber: issueNumber || String(folder.issues.length + 1),
+        title,
+        cloudReadUrl: linkCheck.url,
+        uploadedBy,
+        notes,
+        createdAt: new Date().toISOString()
+      };
+
+      folder.issues.push(issue);
+      folders[folderIndex] = folder;
+      writeFolders(folders);
+
+      return res.status(201).json({ folder, issue, addedToFolder: true });
+    }
+
+    const title = String(req.body?.title || '').trim();
+    const publisher = String(req.body?.publisher || '').trim() || 'Independiente';
+    const character = String(req.body?.character || '').trim() || 'Varios';
+    const collection = String(req.body?.collection || '').trim() || 'General';
+    const synopsis = String(req.body?.synopsis || '').trim();
+    const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
+    const coverUrlInput = String(req.body?.coverUrl || '').trim();
+    const yearRaw = parseInt(req.body?.year, 10);
+    const year = Number.isFinite(yearRaw) ? yearRaw : new Date().getFullYear();
+
+    if (!title) {
+      cleanup();
+      return res.status(400).json({ error: 'El título del cómic es obligatorio.' });
+    }
+
     const coverUrlCheck = validateHttpUrl(coverUrlInput);
     if (!coverUrlCheck.valid) {
       cleanup();
@@ -291,7 +492,6 @@ app.post('/api/comics', (req, res) => {
     const folder = req.uploadFolderName || `${slugify(title) || 'comic'}-${Date.now().toString(36)}`;
     const coverUrl = req.file ? `/media/${folder}/${req.file.filename}` : coverUrlCheck.url;
 
-    // Portada obligatoria
     if (!coverUrl) {
       cleanup();
       return res.status(400).json({ error: 'La portada es obligatoria: sube una imagen o pega una URL válida.' });
@@ -315,7 +515,7 @@ app.post('/api/comics', (req, res) => {
     comics.unshift(newComic);
     writeComics(comics);
 
-    res.status(201).json({ comic: newComic });
+    return res.status(201).json({ comic: newComic });
   });
 });
 
@@ -330,23 +530,38 @@ app.delete('/api/comics/:id', (req, res) => {
   }
 
   const comics = readComics();
-  const index = comics.findIndex((c) => c.id === req.params.id);
-  if (index === -1) {
-    return res.status(404).json({ error: 'Cómic no encontrado.' });
-  }
+  const comicIndex = comics.findIndex((c) => c.id === req.params.id);
+  if (comicIndex !== -1) {
+    const [removed] = comics.splice(comicIndex, 1);
+    writeComics(comics);
 
-  const [removed] = comics.splice(index, 1);
-  writeComics(comics);
-
-  const safeId = path.basename(String(removed.id || ''));
-  if (safeId) {
-    const comicDir = path.join(STORAGE_PATH, safeId);
-    if (fs.existsSync(comicDir)) {
-      fs.rmSync(comicDir, { recursive: true, force: true });
+    const safeId = path.basename(String(removed.id || ''));
+    if (safeId) {
+      const comicDir = path.join(STORAGE_PATH, safeId);
+      if (fs.existsSync(comicDir)) {
+        fs.rmSync(comicDir, { recursive: true, force: true });
+      }
     }
+    return res.json({ deleted: removed.id });
   }
 
-  res.json({ deleted: removed.id });
+  const folders = readFolders();
+  const folderIndex = folders.findIndex((f) => f.id === req.params.id);
+  if (folderIndex !== -1) {
+    const [removedFolder] = folders.splice(folderIndex, 1);
+    writeFolders(folders);
+
+    const safeId = path.basename(String(removedFolder.id || ''));
+    if (safeId) {
+      const folderDir = path.join(STORAGE_PATH, safeId);
+      if (fs.existsSync(folderDir)) {
+        fs.rmSync(folderDir, { recursive: true, force: true });
+      }
+    }
+    return res.json({ deleted: removedFolder.id, type: 'folder' });
+  }
+
+  return res.status(404).json({ error: 'Elemento no encontrado.' });
 });
 
 app.post('/api/report', (req, res) => {
@@ -356,7 +571,7 @@ app.post('/api/report', (req, res) => {
   const reportedBy = String(req.body?.reportedBy || '').trim().slice(0, 80) || 'Anónimo';
 
   if (!comicId) {
-    return res.status(400).json({ error: 'Falta el ID del cómic a reportar.' });
+    return res.status(400).json({ error: 'Falta el ID del elemento a reportar.' });
   }
 
   if (!VALID_REPORT_REASONS.has(reason)) {
@@ -366,15 +581,18 @@ app.post('/api/report', (req, res) => {
   }
 
   const comic = readComics().find((c) => c.id === comicId);
-  if (!comic) {
-    return res.status(404).json({ error: 'El cómic reportado no existe.' });
+  const folder = !comic ? readFolders().find((f) => f.id === comicId) : null;
+  const target = comic || folder;
+
+  if (!target) {
+    return res.status(404).json({ error: 'El cómic o carpeta reportada no existe.' });
   }
 
   const report = {
     id: `rep_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-    comicId: comic.id,
-    comicTitle: comic.title,
-    cloudReadUrl: comic.cloudReadUrl || '',
+    comicId: target.id,
+    comicTitle: target.title,
+    cloudReadUrl: target.cloudReadUrl || '',
     reason,
     reasonLabel: reason === 'broken_link' ? 'Link caído' : 'Contenido inapropiado',
     details,
