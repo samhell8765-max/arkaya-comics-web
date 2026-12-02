@@ -148,37 +148,42 @@ function validateHttpUrl(rawUrl) {
   return { valid: true, url: parsed.toString(), blockedShortener: false };
 }
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    if (!req.uploadFolderName) {
-      const baseName = req.body?.title || req.body?.folderTitle || 'comic';
-      const baseSlug = slugify(baseName) || 'comic';
-      req.uploadFolderName = `${baseSlug}-${Date.now().toString(36)}`;
+function createCoverUploader(prefixName = 'cover') {
+  const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+      if (!req.uploadFolderName) {
+        const baseName = req.body?.title || req.body?.folderTitle || 'comic';
+        const baseSlug = slugify(baseName) || 'comic';
+        req.uploadFolderName = `${baseSlug}-${Date.now().toString(36)}`;
+      }
+      const targetDir = path.join(STORAGE_PATH, req.uploadFolderName);
+      fs.mkdirSync(targetDir, { recursive: true });
+      cb(null, targetDir);
+    },
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      cb(null, `${prefixName}-${Date.now().toString(36)}${ext}`);
     }
-    const targetDir = path.join(STORAGE_PATH, req.uploadFolderName);
-    fs.mkdirSync(targetDir, { recursive: true });
-    cb(null, targetDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    cb(null, `cover${ext}`);
-  }
-});
+  });
 
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: MAX_COVER_SIZE,
-    files: 1
-  },
-  fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    if (!IMAGE_EXTS.has(ext)) {
-      return cb(new Error('Solo se permiten imágenes WEBP, JPG, JPEG o PNG para la portada.'));
+  return multer({
+    storage,
+    limits: {
+      fileSize: MAX_COVER_SIZE,
+      files: 1
+    },
+    fileFilter: (req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      if (!IMAGE_EXTS.has(ext)) {
+        return cb(new Error('Solo se permiten imágenes WEBP, JPG, JPEG o PNG para la portada.'));
+      }
+      cb(null, true);
     }
-    cb(null, true);
-  }
-});
+  });
+}
+
+const uploadCover = createCoverUploader('cover');
+const uploadIssueCover = createCoverUploader('issue');
 
 function hasValidUploadKey(req) {
   if (!UPLOAD_KEY) return true;
@@ -275,7 +280,7 @@ app.post('/api/folders', (req, res) => {
     return res.status(401).json({ error: 'Clave de subida inválida.' });
   }
 
-  const handler = upload.single('cover');
+  const handler = uploadCover.single('cover');
   handler(req, res, (err) => {
     const cleanup = () => {
       if (req.uploadFolderName) {
@@ -355,43 +360,81 @@ app.post('/api/folders/:folderId/issues', (req, res) => {
   }
 
   const folder = folders[folderIndex];
-  const issueNumber = String(req.body?.issueNumber || '').trim();
-  const title = String(req.body?.title || '').trim() || (issueNumber ? `${folder.title} #${issueNumber}` : 'Grapa');
-  const rawCloudUrl = String(req.body?.cloudReadUrl || '').trim();
-  const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
-  const notes = String(req.body?.notes || '').trim();
+  req.uploadFolderName = path.basename(String(folder.id || 'folder'));
 
-  const linkCheck = validateHttpUrl(rawCloudUrl);
-  if (!linkCheck.valid) {
-    return res.status(400).json({
-      error: linkCheck.error,
-      blockedShortener: linkCheck.blockedShortener
-    });
-  }
+  const handler = uploadIssueCover.single('cover');
+  handler(req, res, (err) => {
+    const cleanupUploadedFile = () => {
+      if (req.file && req.file.path && fs.existsSync(req.file.path)) {
+        fs.rmSync(req.file.path, { force: true });
+      }
+    };
 
-  if (!linkCheck.url) {
-    return res.status(400).json({ error: 'Debes agregar un enlace directo de descarga para la grapa.' });
-  }
+    if (err) {
+      cleanupUploadedFile();
+      return res.status(400).json({ error: err.message || 'Error al procesar la portada de la grapa.' });
+    }
 
-  if (!Array.isArray(folder.issues)) {
-    folder.issues = [];
-  }
+    const issueNumber = String(req.body?.issueNumber || '').trim();
+    const title = String(req.body?.title || '').trim() || (issueNumber ? `${folder.title} #${issueNumber}` : 'Grapa');
+    const rawCloudUrl = String(req.body?.cloudReadUrl || '').trim();
+    const uploadedBy = String(req.body?.uploadedBy || '').trim() || folder.uploadedBy || 'Comunidad';
+    const notes = String(req.body?.notes || '').trim();
+    const coverUrlInput = String(req.body?.coverUrl || '').trim();
 
-  const issue = {
-    id: `iss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-    issueNumber: issueNumber || String(folder.issues.length + 1),
-    title,
-    cloudReadUrl: linkCheck.url,
-    uploadedBy,
-    notes,
-    createdAt: new Date().toISOString()
-  };
+    const linkCheck = validateHttpUrl(rawCloudUrl);
+    if (!linkCheck.valid) {
+      cleanupUploadedFile();
+      return res.status(400).json({
+        error: linkCheck.error,
+        blockedShortener: linkCheck.blockedShortener
+      });
+    }
 
-  folder.issues.push(issue);
-  folders[folderIndex] = folder;
-  writeFolders(folders);
+    if (!linkCheck.url) {
+      cleanupUploadedFile();
+      return res.status(400).json({ error: 'Debes agregar un enlace directo de descarga para la grapa.' });
+    }
 
-  return res.status(201).json({ folder, issue });
+    const coverUrlCheck = validateHttpUrl(coverUrlInput);
+    if (!coverUrlCheck.valid) {
+      cleanupUploadedFile();
+      return res.status(400).json({
+        error: coverUrlCheck.error,
+        blockedShortener: coverUrlCheck.blockedShortener
+      });
+    }
+
+    const coverUrl = req.file
+      ? `/media/${req.uploadFolderName}/${req.file.filename}`
+      : coverUrlCheck.url;
+
+    if (!coverUrl) {
+      cleanupUploadedFile();
+      return res.status(400).json({ error: 'La portada/carátula de la grapa es obligatoria: sube una imagen o pega una URL válida.' });
+    }
+
+    if (!Array.isArray(folder.issues)) {
+      folder.issues = [];
+    }
+
+    const issue = {
+      id: `iss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      issueNumber: issueNumber || String(folder.issues.length + 1),
+      title,
+      coverUrl,
+      cloudReadUrl: linkCheck.url,
+      uploadedBy,
+      notes,
+      createdAt: new Date().toISOString()
+    };
+
+    folder.issues.push(issue);
+    folders[folderIndex] = folder;
+    writeFolders(folders);
+
+    return res.status(201).json({ folder, issue });
+  });
 });
 
 app.post('/api/comics', (req, res) => {
@@ -399,7 +442,7 @@ app.post('/api/comics', (req, res) => {
     return res.status(401).json({ error: 'Clave de subida inválida.' });
   }
 
-  const handler = upload.single('cover');
+  const handler = uploadCover.single('cover');
 
   handler(req, res, (err) => {
     const cleanup = () => {
@@ -413,8 +456,21 @@ app.post('/api/comics', (req, res) => {
       return res.status(400).json({ error: err.message || 'Error al procesar la portada.' });
     }
 
-    const entryType = String(req.body?.entryType || 'comic').trim();
+    const title = String(req.body?.title || '').trim();
+    const publisher = String(req.body?.publisher || '').trim() || 'Independiente';
+    const character = String(req.body?.character || '').trim() || 'Varios';
+    const collection = String(req.body?.collection || '').trim() || 'General';
+    const synopsis = String(req.body?.synopsis || '').trim();
+    const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
+    const coverUrlInput = String(req.body?.coverUrl || '').trim();
     const rawCloudUrl = String(req.body?.cloudReadUrl || '').trim();
+    const yearRaw = parseInt(req.body?.year, 10);
+    const year = Number.isFinite(yearRaw) ? yearRaw : new Date().getFullYear();
+
+    if (!title) {
+      cleanup();
+      return res.status(400).json({ error: 'El título del cómic es obligatorio.' });
+    }
 
     const linkCheck = validateHttpUrl(rawCloudUrl);
     if (!linkCheck.valid) {
@@ -428,56 +484,6 @@ app.post('/api/comics', (req, res) => {
     if (!linkCheck.url) {
       cleanup();
       return res.status(400).json({ error: 'Debes agregar un enlace directo de descarga (Mega, MediaFire, Drive, etc.).' });
-    }
-
-    // Si se eligió subir una grapa dentro de una carpeta existente
-    if (entryType === 'issue') {
-      cleanup();
-      const targetFolderId = String(req.body?.folderId || '').trim();
-      const folders = readFolders();
-      const folderIndex = folders.findIndex((f) => f.id === targetFolderId);
-      if (folderIndex === -1) {
-        return res.status(400).json({ error: 'Selecciona una carpeta válida para la grapa.' });
-      }
-
-      const folder = folders[folderIndex];
-      const issueNumber = String(req.body?.issueNumber || '').trim();
-      const title = String(req.body?.title || '').trim() || (issueNumber ? `${folder.title} #${issueNumber}` : 'Grapa');
-      const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
-      const notes = String(req.body?.synopsis || '').trim();
-
-      if (!Array.isArray(folder.issues)) folder.issues = [];
-
-      const issue = {
-        id: `iss_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-        issueNumber: issueNumber || String(folder.issues.length + 1),
-        title,
-        cloudReadUrl: linkCheck.url,
-        uploadedBy,
-        notes,
-        createdAt: new Date().toISOString()
-      };
-
-      folder.issues.push(issue);
-      folders[folderIndex] = folder;
-      writeFolders(folders);
-
-      return res.status(201).json({ folder, issue, addedToFolder: true });
-    }
-
-    const title = String(req.body?.title || '').trim();
-    const publisher = String(req.body?.publisher || '').trim() || 'Independiente';
-    const character = String(req.body?.character || '').trim() || 'Varios';
-    const collection = String(req.body?.collection || '').trim() || 'General';
-    const synopsis = String(req.body?.synopsis || '').trim();
-    const uploadedBy = String(req.body?.uploadedBy || '').trim() || 'Comunidad';
-    const coverUrlInput = String(req.body?.coverUrl || '').trim();
-    const yearRaw = parseInt(req.body?.year, 10);
-    const year = Number.isFinite(yearRaw) ? yearRaw : new Date().getFullYear();
-
-    if (!title) {
-      cleanup();
-      return res.status(400).json({ error: 'El título del cómic es obligatorio.' });
     }
 
     const coverUrlCheck = validateHttpUrl(coverUrlInput);
