@@ -1013,7 +1013,7 @@
 
     function buildNewsEmbed(item) {
       const title = item.title || 'Sin título';
-      const meta = [item.publisher, item.character, item.collection, item.year].filter(Boolean).join(' • ');
+      const meta = [item.publisher, ...splitCharacters(item.character), item.collection, item.year].filter(Boolean).join(' • ');
       const host = detectHost(item);
       const synopsisClean = String(item.synopsis || '').trim();
       const shortSynopsis = synopsisClean
@@ -1195,7 +1195,7 @@
       syncModalReadButton(comic);
 
       modalTags.innerHTML = '';
-      [comic.publisher, comic.character, comic.collection, comic.year, host].filter(Boolean).forEach((tag) => {
+      [comic.publisher, ...splitCharacters(comic.character), comic.collection, comic.year, host].filter(Boolean).forEach((tag) => {
         const span = document.createElement('span');
         span.textContent = tag;
         modalTags.appendChild(span);
@@ -1213,7 +1213,7 @@
       folderIssuesCount.textContent = String(issues.length);
 
       folderModalBadges.innerHTML = '';
-      [folder.publisher, folder.character, folder.collection, folder.year].filter(Boolean).forEach((tag) => {
+      [folder.publisher, ...splitCharacters(folder.character), folder.collection, folder.year].filter(Boolean).forEach((tag) => {
         const span = document.createElement('span');
         span.textContent = tag;
         folderModalBadges.appendChild(span);
@@ -1337,7 +1337,7 @@
       if (!activeComic) return;
       const txt = [
         `📖 ${activeComic.title || 'Sin título'} (${activeComic.year || 'S/A'})`,
-        `🏷️ ${[activeComic.publisher, activeComic.character, activeComic.collection].filter(Boolean).join(' | ')}`,
+        `🏷️ ${[activeComic.publisher, ...splitCharacters(activeComic.character), activeComic.collection].filter(Boolean).join(' • ')}`,
         `🔗 ${buildShareUrl(activeComic)}`,
         activeComic.cloudReadUrl ? `⬇️ ${activeComic.cloudReadUrl}` : ''
       ].filter(Boolean).join('\n');
@@ -1361,7 +1361,7 @@
       const details = reportDetailsInput.value.trim();
       const reportedBy = document.getElementById('reportedByInput').value.trim() || 'Anónimo';
       const itemTitle = item ? (item.title || 'Sin título') : 'Elemento del catálogo';
-      const itemMeta = item ? [item.publisher, item.character, item.collection, item.year].filter(Boolean).join(' • ') : '';
+      const itemMeta = item ? [item.publisher, ...splitCharacters(item.character), item.collection, item.year].filter(Boolean).join(' • ') : '';
       const itemHost = item ? detectHost(item) : '';
 
       const fields = [
@@ -1430,7 +1430,7 @@
           </div>
           <div class="card-body">
             <h3 class="card-title open-trigger">${escapeHtml(comic.title || 'Sin título')}</h3>
-            <div class="card-meta">${escapeHtml([comic.character, comic.collection].filter(Boolean).join(' • '))}</div>
+            <div class="card-meta">${escapeHtml([...splitCharacters(comic.character), comic.collection].filter(Boolean).join(' • '))}</div>
             <div class="synopsis-wrap">
               <p class="card-synopsis">${escapeHtml(synopsisText)}</p>
               ${synopsisText ? `<div class="synopsis-tooltip">${escapeHtml(synopsisText)}</div>` : ''}
