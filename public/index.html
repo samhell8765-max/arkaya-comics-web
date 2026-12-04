@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Archivo de Cómics · Catálogo digital" />
-  <title>Archivo de Cómics | Arkaya</title>
+  <meta name="description" content="Arkaya Comics · Catálogo digital" />
+  <title>Arkaya Comics | Catálogo Digital</title>
   <style>
     :root {
-      --bg: #07080d;
-      --surface: #0e1017;
-      --surface-hover: #151822;
-      --border: #1e2230;
-      --accent: #f43f5e;
-      --accent-hover: #e11d48;
+      --bg: #0b0c10;
+      --surface: #14161f;
+      --surface-hover: #1c1f2c;
+      --border: #262a3a;
+      --accent: #e11d48;
+      --accent-hover: #be123c;
       --read-color: #10b981;
-      --text: #f8fafc;
+      --text: #f1f5f9;
       --muted: #94a3b8;
-      --tag-bg: #171a24;
+      --chip-bg: #181b27;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -27,161 +27,195 @@
       display: flex;
       flex-direction: column;
     }
+    header {
+      background: linear-gradient(180deg, #161824 0%, var(--bg) 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 2rem 1.5rem 1.5rem;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 2rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+    }
+    header h1 span { color: var(--accent); }
+    header p { color: var(--muted); font-size: 0.95rem; }
 
     .container {
-      max-width: 1320px;
+      max-width: 1280px;
       width: 100%;
       margin: 0 auto;
-      padding: 1.75rem 1.5rem 2.5rem;
+      padding: 0 1.5rem;
       flex: 1;
     }
 
-    /* Encabezado */
-    .top-bar {
+    /* Recientes */
+    .recent-section {
+      margin-top: 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+    }
+    .recent-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 1rem;
+      margin-bottom: 0.85rem;
+      gap: 0.5rem;
       flex-wrap: wrap;
-      margin-bottom: 1.25rem;
     }
-    .top-title h1 {
-      font-size: 1.55rem;
+    .recent-header h2 {
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #e2e8f0;
+    }
+    .recent-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 0.85rem;
+    }
+    .recent-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.5rem;
+      display: flex;
+      gap: 0.65rem;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .recent-item:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .recent-item img {
+      width: 44px;
+      height: 66px;
+      object-fit: cover;
+      object-position: top;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .recent-info { min-width: 0; }
+    .recent-title {
+      font-size: 0.82rem;
       font-weight: 700;
-      letter-spacing: -0.3px;
-      margin-bottom: 0.2rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .top-title p {
+    .recent-sub {
+      font-size: 0.72rem;
       color: var(--muted);
-      font-size: 0.85rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 0.15rem;
     }
-    .top-actions {
+
+    /* Controles */
+    .controls {
+      margin: 1.5rem 0 0.9rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+    }
+    .controls input, .controls select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.6rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .controls input { flex: 1 1 230px; }
+    .controls input:focus, .controls select:focus { border-color: var(--accent); }
+    .toolbar-right {
+      margin-left: auto;
       display: flex;
       align-items: center;
       gap: 0.5rem;
       flex-wrap: wrap;
     }
-    .count-pill {
-      background: #141720;
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.35rem 0.65rem;
-      border-radius: 999px;
-      white-space: nowrap;
+    .stats {
+      color: var(--muted);
+      font-size: 0.84rem;
     }
 
-    /* Barra de filtros */
-    .filters-bar {
-      display: grid;
-      grid-template-columns: 1.5fr 1fr 1fr 1fr auto;
-      gap: 0.6rem;
+    /* Chips rápidos */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
       margin-bottom: 1.4rem;
       align-items: center;
     }
-    @media (max-width: 980px) {
-      .filters-bar { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 560px) {
-      .filters-bar { grid-template-columns: 1fr; }
-    }
-    .filters-bar input,
-    .filters-bar select {
-      background: var(--surface);
+    .chip {
+      background: var(--chip-bg);
       border: 1px solid var(--border);
-      color: var(--text);
-      padding: 0.55rem 0.8rem;
-      border-radius: 7px;
-      font-size: 0.84rem;
-      outline: none;
-      width: 100%;
-    }
-    .filters-bar input:focus,
-    .filters-bar select:focus {
-      border-color: #3b4259;
-    }
-
-    /* Botones */
-    .btn {
-      text-align: center;
-      text-decoration: none;
-      padding: 0.5rem 0.8rem;
-      border-radius: 7px;
-      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
-      border: 1px solid transparent;
-      white-space: nowrap;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: all 0.15s ease;
     }
-    .btn-sm {
-      padding: 0.42rem 0.72rem;
-      font-size: 0.76rem;
+    .chip:hover {
+      color: var(--text);
+      border-color: #475569;
     }
-    .btn-primary {
+    .chip.active {
       background: var(--accent);
+      border-color: var(--accent);
       color: #fff;
     }
-    .btn-primary:hover { background: var(--accent-hover); }
-    .btn-secondary {
-      background: var(--surface);
-      color: #e2e8f0;
-      border-color: var(--border);
-    }
-    .btn-secondary:hover {
-      background: var(--surface-hover);
-      border-color: #333a50;
-    }
-    .btn-read.active {
-      background: rgba(16, 185, 129, 0.16);
-      border-color: var(--read-color);
-      color: #6ee7b7;
+    .chip-reset {
+      background: transparent;
+      border-style: dashed;
+      color: #cbd5e1;
     }
 
     /* Grid */
     .grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 1.05rem;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1.25rem;
       align-items: stretch;
     }
-    @media (max-width: 1180px) {
-      .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid.compact {
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.9rem;
     }
-    @media (max-width: 900px) {
-      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    @media (max-width: 640px) {
-      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 400px) {
-      .grid { grid-template-columns: 1fr; }
-    }
-
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       height: 100%;
-      transition: border-color 0.18s ease, transform 0.18s ease;
+      transition: transform 0.2s ease, border-color 0.2s ease;
     }
     .card:hover {
-      border-color: #32394f;
-      transform: translateY(-2px);
+      transform: translateY(-4px);
+      border-color: var(--accent);
     }
     .card.is-read {
-      border-color: rgba(16, 185, 129, 0.4);
+      border-color: rgba(16, 185, 129, 0.45);
     }
-
     .cover-wrap {
       position: relative;
       aspect-ratio: 2 / 3;
-      background: #0b0d13;
+      background: #0f1118;
       overflow: hidden;
+      flex-shrink: 0;
       cursor: pointer;
     }
     .cover-wrap img {
@@ -191,80 +225,107 @@
       object-position: top;
       display: block;
     }
-    .read-tag {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      background: rgba(16, 185, 129, 0.92);
-      color: #052e16;
-      font-size: 0.65rem;
-      font-weight: 800;
-      padding: 0.16rem 0.42rem;
-      border-radius: 5px;
-    }
-    .folder-tag {
+    .badge {
       position: absolute;
       top: 8px;
       left: 8px;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      color: #f8fafc;
-      font-size: 0.65rem;
+      background: rgba(11, 12, 16, 0.88);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.68rem;
       font-weight: 700;
-      padding: 0.16rem 0.45rem;
-      border-radius: 5px;
+      padding: 0.22rem 0.48rem;
+      border-radius: 6px;
+      text-transform: uppercase;
     }
-
+    .badge-folder {
+      top: 34px;
+      background: rgba(225, 29, 72, 0.24);
+      border-color: rgba(244, 63, 94, 0.6);
+      color: #fda4af;
+    }
+    .year-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.22rem 0.48rem;
+      border-radius: 6px;
+    }
+    .host-pill {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+      font-size: 0.66rem;
+      font-weight: 600;
+      padding: 0.18rem 0.46rem;
+      border-radius: 6px;
+    }
+    .read-pill {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(16, 185, 129, 0.92);
+      color: #052e16;
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 0.18rem 0.48rem;
+      border-radius: 6px;
+    }
     .card-body {
-      padding: 0.75rem;
+      padding: 0.95rem;
       display: flex;
       flex-direction: column;
       flex: 1;
       gap: 0.45rem;
     }
-
-    .meta-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.3rem;
+    .grid.compact .card-body {
+      padding: 0.7rem;
+      gap: 0.35rem;
     }
-    .pill {
-      background: var(--tag-bg);
-      border: 1px solid #232838;
-      color: #cbd5e1;
-      font-size: 0.66rem;
-      font-weight: 600;
-      padding: 0.14rem 0.44rem;
-      border-radius: 5px;
-      line-height: 1.25;
-      max-width: 100%;
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+    .grid.compact .card-title {
+      font-size: 0.86rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .grid.compact .card-meta {
+      font-size: 0.72rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .card-title {
-      font-size: 0.92rem;
-      font-weight: 700;
-      line-height: 1.28;
-      color: var(--text);
-      cursor: pointer;
-    }
-    .card-title:hover { color: #fda4af; }
-
     .synopsis-wrap {
       position: relative;
+      margin-bottom: 0.45rem;
       flex: 1;
-      margin-bottom: 0.25rem;
     }
     .card-synopsis {
-      font-size: 0.76rem;
-      color: var(--muted);
-      line-height: 1.38;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      line-height: 1.4;
       display: -webkit-box;
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
       overflow: hidden;
+      cursor: default;
     }
     .synopsis-tooltip {
       display: none;
@@ -272,46 +333,98 @@
       left: 0;
       right: 0;
       bottom: 100%;
-      background: #090b10;
+      background: #0b0d12;
       color: var(--text);
-      border: 1px solid #333a50;
-      border-radius: 7px;
-      padding: 8px 10px;
-      font-size: 0.76rem;
-      line-height: 1.4;
-      max-height: 190px;
+      border: 1px solid #3a4052;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      max-height: 220px;
       overflow-y: auto;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.75);
-      z-index: 25;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+      z-index: 30;
       white-space: pre-line;
     }
     .synopsis-wrap:hover .synopsis-tooltip,
     .synopsis-tooltip:hover {
       display: block;
     }
+    .grid.compact .synopsis-wrap {
+      display: none;
+    }
 
     .card-actions {
       margin-top: auto;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.45rem;
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+    }
+    .btn {
+      text-align: center;
+      text-decoration: none;
+      padding: 0.55rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
     .card-actions .btn {
-      width: 100%;
-      padding: 0.42rem 0.5rem;
-      font-size: 0.76rem;
+      flex: 1;
+      padding: 0.5rem 0.62rem;
+      font-size: 0.78rem;
+    }
+    .btn-sm {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8rem;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--surface-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--muted); }
+    .btn-report-mini {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      border-radius: 8px;
+      padding: 0.5rem 0.55rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .btn-report-mini:hover {
+      background: rgba(127, 29, 29, 0.35);
+      color: #fff;
+    }
+    .btn-read.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--read-color);
+      color: #6ee7b7;
     }
 
     .load-more-wrap {
       text-align: center;
-      margin-top: 1.75rem;
+      margin: 2rem 0 2.5rem;
+    }
+    .btn-load-more {
+      padding: 0.75rem 1.75rem;
+      font-size: 0.9rem;
     }
     .status-msg {
       grid-column: 1 / -1;
       text-align: center;
       padding: 3rem 1rem;
       color: var(--muted);
-      font-size: 0.9rem;
     }
 
     /* Modales */
@@ -329,28 +442,27 @@
     .modal {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      max-width: 680px;
+      border-radius: 14px;
+      max-width: 720px;
       width: 100%;
       max-height: 90vh;
       overflow-y: auto;
-      padding: 1.35rem;
+      padding: 1.5rem;
     }
     .modal-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 1rem;
-      padding-bottom: 0.65rem;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
-    .modal-header h2 { font-size: 1.15rem; }
     .modal-detail-grid {
       display: grid;
-      grid-template-columns: 175px 1fr;
-      gap: 1.2rem;
+      grid-template-columns: 190px 1fr;
+      gap: 1.35rem;
     }
-    @media (max-width: 600px) {
+    @media (max-width: 620px) {
       .modal-detail-grid { grid-template-columns: 1fr; }
     }
     .modal img.detail-cover {
@@ -360,48 +472,49 @@
       object-position: top;
     }
     .modal-info { display: flex; flex-direction: column; }
-    .modal-info h2 { font-size: 1.25rem; margin-bottom: 0.45rem; }
-    .modal-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+    .modal-info h2 { font-size: 1.35rem; margin-bottom: 0.5rem; }
+    .modal-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
     .modal-tags span {
-      background: var(--tag-bg);
-      border: 1px solid #232838;
-      padding: 0.2rem 0.52rem;
-      border-radius: 5px;
-      font-size: 0.72rem;
-      color: #cbd5e1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 0.22rem 0.58rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
     }
     .modal-info p {
       color: #cbd5e1;
-      font-size: 0.86rem;
-      line-height: 1.5;
-      margin-bottom: 1.1rem;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      margin-bottom: 1.25rem;
       white-space: pre-line;
     }
     .modal-footer-actions {
       margin-top: auto;
       display: flex;
       flex-direction: column;
-      gap: 0.55rem;
+      gap: 0.65rem;
     }
     .modal-main-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
+      gap: 0.55rem;
       align-items: center;
     }
     .modal-secondary-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.65rem;
+      gap: 0.75rem;
       align-items: center;
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       color: var(--muted);
+      padding-top: 0.2rem;
     }
     .link-action {
       background: none;
       border: none;
       color: var(--muted);
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       cursor: pointer;
       padding: 0;
       text-decoration: underline;
@@ -411,32 +524,32 @@
 
     .folder-hero {
       display: grid;
-      grid-template-columns: 95px 1fr;
-      gap: 12px;
-      margin-bottom: 14px;
+      grid-template-columns: 110px 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
       align-items: start;
     }
     .folder-hero img {
-      width: 95px;
+      width: 110px;
       aspect-ratio: 2 / 3;
       object-fit: cover;
       object-position: top;
-      border-radius: 7px;
+      border-radius: 8px;
       border: 1px solid var(--border);
     }
     .issues-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-top: 8px;
+      gap: 10px;
+      margin-top: 10px;
     }
     .issue-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      border-radius: 7px;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
       background: var(--bg);
       border: 1px solid var(--border);
       flex-wrap: wrap;
@@ -444,76 +557,77 @@
     .issue-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       min-width: 0;
       flex: 1;
     }
     .issue-cover {
-      width: 42px;
+      width: 48px;
       aspect-ratio: 2 / 3;
       object-fit: cover;
       object-position: top;
-      border-radius: 5px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       flex-shrink: 0;
     }
     .issue-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .issue-meta strong { font-size: 0.86rem; }
-    .issue-meta span { font-size: 0.74rem; color: var(--muted); }
+    .issue-meta strong { font-size: 0.92rem; }
+    .issue-meta span { font-size: 0.78rem; color: var(--muted); }
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 10px;
     }
-    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
-    .field label { font-size: 0.82rem; color: var(--muted); }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field label { font-size: 0.85rem; color: var(--muted); }
     .field input, .field textarea {
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 8px 10px;
-      font-size: 0.86rem;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
       font-family: inherit;
     }
     .reason-group {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
     }
     .reason-option {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 10px;
-      border-radius: 7px;
+      padding: 10px 12px;
+      border-radius: 8px;
       background: var(--bg);
       border: 1px solid var(--border);
       cursor: pointer;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
     }
     .feedback-msg {
-      margin-bottom: 8px;
-      font-size: 0.82rem;
+      margin-bottom: 10px;
+      font-size: 0.86rem;
       color: #86efac;
       white-space: pre-line;
     }
 
     footer {
       border-top: 1px solid var(--border);
-      background: #090b10;
-      padding: 1rem 1.5rem;
+      background: #0e1017;
+      padding: 1.25rem 1.5rem;
+      margin-top: 2rem;
     }
     .footer-inner {
-      max-width: 1320px;
+      max-width: 1280px;
       margin: 0 auto;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.75rem;
-      flex-wrap: wrap;
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       color: var(--muted);
     }
     .footer-inner a {
@@ -527,41 +641,56 @@
   </style>
 </head>
 <body>
-  <div class="container">
-    <header class="top-bar">
-      <div class="top-title">
-        <h1>Archivo de Cómics</h1>
-        <p>Catálogo organizado por editorial, personaje y colección</p>
-      </div>
-      <div class="top-actions">
-        <button class="btn btn-secondary btn-sm" id="openAddComicBtn" type="button">+ Compartir enlace</button>
-        <button class="btn btn-secondary btn-sm" id="randomBtn" type="button">Aleatorio</button>
-        <button class="btn btn-secondary btn-sm" id="unreadFilterBtn" type="button">Sin leer</button>
-        <span class="count-pill" id="totalCountPill">0 elementos</span>
-      </div>
-    </header>
+  <header>
+    <h1>Arkaya <span>Comics</span></h1>
+    <p>Catálogo digital sincronizado</p>
+  </header>
 
-    <div class="filters-bar">
-      <input id="searchInput" placeholder="Buscar título, saga o personaje" type="text" />
+  <div class="container">
+    <section class="recent-section" id="recentSection" style="display:none">
+      <div class="recent-header">
+        <h2>Agregados recientemente</h2>
+        <span class="stats" id="recentCount"></span>
+      </div>
+      <div class="recent-row" id="recentRow"></div>
+    </section>
+
+    <div class="controls">
+      <input id="searchInput" placeholder="Buscar por título, personaje, colección o grapa..." type="text" />
       <select id="publisherFilter"><option value="">Todas las editoriales</option></select>
       <select id="characterFilter"><option value="">Todos los personajes</option></select>
       <select id="collectionFilter"><option value="">Todas las colecciones</option></select>
-      <button class="btn btn-secondary" id="resetFiltersBtn" type="button">Limpiar filtros</button>
+      <select id="hostFilter"><option value="">Todos los servidores</option></select>
+      <select id="sortSelect">
+        <option value="default">Orden: Catálogo</option>
+        <option value="title-asc">Título (A - Z)</option>
+        <option value="year-desc">Año (más nuevo)</option>
+        <option value="year-asc">Año (más antiguo)</option>
+      </select>
+
+      <div class="toolbar-right">
+        <button class="btn btn-primary btn-sm" id="openAddComicBtn" type="button">+ Agregar cómic</button>
+        <button class="btn btn-secondary btn-sm" id="randomBtn" type="button">🎲 Aleatorio</button>
+        <button class="btn btn-secondary btn-sm" id="viewToggleBtn" type="button">Vista compacta</button>
+        <span class="stats" id="statsText">Cargando catálogo...</span>
+      </div>
     </div>
+
+    <div class="chips" id="chipsBar"></div>
 
     <main class="grid" id="catalogGrid">
       <div class="status-msg">Cargando cómics...</div>
     </main>
 
     <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
-      <button class="btn btn-secondary" id="loadMoreBtn" type="button">Cargar más cómics</button>
+      <button class="btn btn-secondary btn-load-more" id="loadMoreBtn" type="button">Cargar más cómics</button>
     </div>
   </div>
 
   <footer>
     <div class="footer-inner">
-      <span id="footerSummary">Archivo de Cómics · Arkaya</span>
-      <span>Render · Catálogo Digital</span>
+      <span id="footerSummary">Arkaya Comics · Catálogo Digital</span>
+      <span>Render</span>
     </div>
   </footer>
 
@@ -569,7 +698,7 @@
   <div class="modal-backdrop" id="addComicModal">
     <div class="modal">
       <div class="modal-header">
-        <h2>Compartir / Agregar cómic</h2>
+        <h2>Agregar cómic y avisar novedad</h2>
         <button class="btn btn-secondary btn-sm" id="closeAddComicBtn" type="button">✕</button>
       </div>
       <form id="addComicForm">
@@ -616,7 +745,7 @@
           <textarea id="newSynopsisInput" rows="3"></textarea>
         </div>
         <div class="feedback-msg" id="addComicFeedback"></div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">
           <button class="btn btn-secondary" id="cancelAddComicBtn" type="button">Cerrar</button>
           <button class="btn btn-primary" id="submitAddComicBtn" type="submit">Publicar y avisar</button>
         </div>
@@ -634,7 +763,7 @@
         <p id="modalSynopsis"></p>
         <div class="modal-footer-actions">
           <div class="modal-main-row">
-            <a class="btn btn-primary" href="#" id="modalDownload" rel="noopener noreferrer" target="_blank">Descargar</a>
+            <a class="btn btn-primary" href="#" id="modalDownload" rel="noopener noreferrer" target="_blank">Descargar / Leer</a>
             <button class="btn btn-secondary btn-read" id="modalReadBtn" type="button">Marcar leído</button>
             <button class="btn btn-secondary" id="modalReportBtn" type="button">Reportar</button>
             <button class="btn btn-secondary" id="modalClose" type="button">Cerrar</button>
@@ -661,10 +790,10 @@
         <img alt="" id="folderModalCover" src="" />
         <div>
           <div class="modal-tags" id="folderModalBadges"></div>
-          <p id="folderModalSynopsis" style="color:#cbd5e1;font-size:0.84rem;line-height:1.45;white-space:pre-line;"></p>
+          <p id="folderModalSynopsis" style="color:#cbd5e1;font-size:0.88rem;line-height:1.5;white-space:pre-line;"></p>
         </div>
       </div>
-      <h3 style="font-size:0.95rem;">Grapas disponibles (<span id="folderIssuesCount">0</span>)</h3>
+      <h3 style="font-size:1rem;">Grapas disponibles (<span id="folderIssuesCount">0</span>)</h3>
       <div class="issues-list" id="folderIssuesList"></div>
     </div>
   </div>
@@ -680,7 +809,7 @@
         <input id="reportComicIdInput" name="comicId" type="hidden" />
         <div class="field">
           <label>Elemento</label>
-          <strong id="reportComicTitle" style="font-size:0.95rem;">—</strong>
+          <strong id="reportComicTitle" style="font-size:0.98rem;">—</strong>
         </div>
         <div class="field">
           <label>Motivo del reporte *</label>
@@ -704,7 +833,7 @@
           <textarea id="reportDetailsInput" name="details" placeholder="Ej. El enlace de descarga está caído..." rows="3"></textarea>
         </div>
         <div class="feedback-msg" id="reportFeedback"></div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button class="btn btn-secondary" id="cancelReportBtn" type="button">Cancelar</button>
           <button class="btn btn-primary" id="submitReportBtn" type="submit">Enviar reporte</button>
         </div>
@@ -719,24 +848,31 @@
     const DISCORD_NEWS_WEBHOOK_URL = 'https://discord.com/api/webhooks/1578299780596113488/3Fbsvwh4H0xaeVSKp1Qjg_gBVNMvxFL_LS5ZXb5yWutV6_aKXICtQAlpjj044PPdZZWJ';
 
     const STORAGE_READ_KEY = 'arkaya_comics_read_ids_v1';
-    const PAGE_SIZE = 15;
+    const PAGE_SIZE = 12;
 
     let allComics = [];
     let currentFiltered = [];
     let visibleCount = PAGE_SIZE;
     let activeComic = null;
-    let onlyUnreadActive = false;
+    let onlyUnreadChipActive = false;
+    let isCompactView = false;
+
+    const recentSection = document.getElementById('recentSection');
+    const recentRow = document.getElementById('recentRow');
+    const recentCount = document.getElementById('recentCount');
 
     const grid = document.getElementById('catalogGrid');
     const searchInput = document.getElementById('searchInput');
     const publisherFilter = document.getElementById('publisherFilter');
     const characterFilter = document.getElementById('characterFilter');
     const collectionFilter = document.getElementById('collectionFilter');
-    const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+    const hostFilter = document.getElementById('hostFilter');
+    const sortSelect = document.getElementById('sortSelect');
     const openAddComicBtn = document.getElementById('openAddComicBtn');
     const randomBtn = document.getElementById('randomBtn');
-    const unreadFilterBtn = document.getElementById('unreadFilterBtn');
-    const totalCountPill = document.getElementById('totalCountPill');
+    const viewToggleBtn = document.getElementById('viewToggleBtn');
+    const chipsBar = document.getElementById('chipsBar');
+    const statsText = document.getElementById('statsText');
     const footerSummary = document.getElementById('footerSummary');
     const loadMoreWrap = document.getElementById('loadMoreWrap');
     const loadMoreBtn = document.getElementById('loadMoreBtn');
@@ -809,7 +945,7 @@
     }
 
     function resolveCover(url) {
-      return url || 'https://placehold.co/400x600/0e1017/94a3b8?text=Sin+Portada';
+      return url || 'https://placehold.co/400x600/14161f/94a3b8?text=Sin+Portada';
     }
 
     function getDiscordThumbnail(url) {
@@ -877,19 +1013,19 @@
         fields.push({ name: '👤 Aporte', value: item.uploadedBy, inline: true });
       }
       const links = [];
-      if (item.cloudReadUrl) links.push(`[Descargar](${item.cloudReadUrl})`);
-      links.push(`[Ver en archivo](${buildShareUrl(item)})`);
+      if (item.cloudReadUrl) links.push(`[Descargar / Leer](${item.cloudReadUrl})`);
+      links.push(`[Ver en catálogo](${buildShareUrl(item)})`);
       fields.push({ name: '🔗 Enlaces', value: links.join(' · '), inline: false });
       fields.push({ name: '📝 Sinopsis', value: shortSynopsis, inline: false });
 
       return {
-        author: { name: 'Archivo de Cómics · Novedades' },
+        author: { name: 'Arkaya Comics · Novedades' },
         title: '🆕 Nuevo cómic agregado',
         description: 'Se añadió contenido nuevo al catálogo.',
-        color: 0xf43f5e,
+        color: 0xe11d48,
         thumbnail: getDiscordThumbnail(item.coverUrl),
         fields,
-        footer: { text: 'Archivo de Cómics' },
+        footer: { text: 'Arkaya Comics' },
         timestamp: new Date().toISOString()
       };
     }
@@ -898,38 +1034,106 @@
       const total = allComics.length;
       const readSet = getReadSet();
       const readCount = allComics.filter((c) => readSet.has(getComicKey(c))).length;
-      totalCountPill.textContent = `${total} elementos`;
-      footerSummary.textContent = `${total} elementos · ${readCount} marcados como leídos`;
+      const cols = new Set(allComics.map((c) => c.collection).filter(Boolean)).size;
+      footerSummary.textContent = `${total} elementos · ${cols} colecciones · ${readCount} marcados como leídos`;
     }
 
-    function populateFilters(comics) {
+    function renderRecent(comics) {
+      if (!comics.length) return;
+      const latest = comics.slice(0, 4);
+      recentSection.style.display = 'block';
+      recentCount.textContent = `Últimos ${latest.length}`;
+      recentRow.innerHTML = '';
+
+      latest.forEach((comic) => {
+        const item = document.createElement('div');
+        item.className = 'recent-item';
+        item.innerHTML = `
+          <img src="${resolveCover(comic.coverUrl)}" alt="${escapeHtml(comic.title || '')}" loading="lazy" />
+          <div class="recent-info">
+            <div class="recent-title">${escapeHtml(comic.title || 'Sin título')}</div>
+            <div class="recent-sub">${escapeHtml([comic.publisher, comic.year].filter(Boolean).join(' • '))}</div>
+          </div>
+        `;
+        item.addEventListener('click', () => handleItemOpen(comic));
+        recentRow.appendChild(item);
+      });
+    }
+
+    function populateFiltersAndChips(comics) {
       const publishers = [...new Set(comics.map((c) => c.publisher).filter(Boolean))].sort();
       const characters = [...new Set(comics.map((c) => c.character).filter(Boolean))].sort();
       const collections = [...new Set(comics.map((c) => c.collection).filter(Boolean))].sort();
+      const hosts = [...new Set(comics.map((c) => detectHost(c)).filter(Boolean))].sort();
 
       publisherFilter.innerHTML = '<option value="">Todas las editoriales</option>';
       publishers.forEach((p) => {
         const opt = document.createElement('option');
-        opt.value = p;
-        opt.textContent = p;
-        publisherFilter.appendChild(opt);
+        opt.value = p; opt.textContent = p; publisherFilter.appendChild(opt);
       });
 
       characterFilter.innerHTML = '<option value="">Todos los personajes</option>';
       characters.forEach((c) => {
         const opt = document.createElement('option');
-        opt.value = c;
-        opt.textContent = c;
-        characterFilter.appendChild(opt);
+        opt.value = c; opt.textContent = c; characterFilter.appendChild(opt);
       });
 
       collectionFilter.innerHTML = '<option value="">Todas las colecciones</option>';
       collections.forEach((col) => {
         const opt = document.createElement('option');
-        opt.value = col;
-        opt.textContent = col;
-        collectionFilter.appendChild(opt);
+        opt.value = col; opt.textContent = col; collectionFilter.appendChild(opt);
       });
+
+      hostFilter.innerHTML = '<option value="">Todos los servidores</option>';
+      hosts.forEach((h) => {
+        const opt = document.createElement('option');
+        opt.value = h; opt.textContent = h; hostFilter.appendChild(opt);
+      });
+
+      chipsBar.innerHTML = '';
+      const unreadChip = document.createElement('button');
+      unreadChip.type = 'button';
+      unreadChip.className = 'chip';
+      unreadChip.id = 'unreadChip';
+      unreadChip.textContent = 'Sin leer';
+      unreadChip.addEventListener('click', () => {
+        onlyUnreadChipActive = !onlyUnreadChipActive;
+        applyFilters();
+      });
+      chipsBar.appendChild(unreadChip);
+
+      collections.slice(0, 7).forEach((col) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.dataset.collection = col;
+        chip.textContent = col;
+        chip.addEventListener('click', () => {
+          collectionFilter.value = collectionFilter.value === col ? '' : col;
+          applyFilters();
+        });
+        chipsBar.appendChild(chip);
+      });
+
+      const resetChip = document.createElement('button');
+      resetChip.type = 'button';
+      resetChip.className = 'chip chip-reset';
+      resetChip.textContent = 'Limpiar filtros';
+      resetChip.addEventListener('click', () => {
+        searchInput.value = ''; publisherFilter.value = ''; characterFilter.value = '';
+        collectionFilter.value = ''; hostFilter.value = ''; sortSelect.value = 'default';
+        onlyUnreadChipActive = false; applyFilters();
+      });
+      chipsBar.appendChild(resetChip);
+    }
+
+    function syncChipStates() {
+      const activeCol = collectionFilter.value;
+      chipsBar.querySelectorAll('.chip[data-collection]').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.collection === activeCol);
+      });
+      const unreadChip = document.getElementById('unreadChip');
+      if (unreadChip) unreadChip.classList.toggle('active', onlyUnreadChipActive);
     }
 
     function syncModalReadButton(comic) {
@@ -994,7 +1198,7 @@
               </div>
             `;
           }).join('')
-        : '<p style="color:var(--muted);font-size:0.84rem;">Todavía no hay grapas en esta carpeta.</p>';
+        : '<p style="color:var(--muted);font-size:0.88rem;">Todavía no hay grapas en esta carpeta.</p>';
 
       setUrlComicParam(getComicKey(folder));
       folderModal.classList.add('open');
@@ -1058,7 +1262,8 @@
       submitAddComicBtn.disabled = false;
 
       allComics.unshift(created);
-      populateFilters(allComics);
+      renderRecent(allComics);
+      populateFiltersAndChips(allComics);
       updateFooterSummary();
       applyFilters();
       addComicForm.reset();
@@ -1136,13 +1341,13 @@
       submitReportBtn.disabled = true;
       const sent = await sendDiscordEmbed(DISCORD_REPORT_WEBHOOK_URL, {
         embeds: [{
-          author: { name: 'Archivo de Cómics · Reportes' },
+          author: { name: 'Arkaya Comics · Reportes' },
           title: reasonValue === 'broken_link' ? '🔗 Enlace caído reportado' : '🛑 Contenido inapropiado reportado',
           description: 'Se registró un reporte desde el catálogo.',
-          color: reasonValue === 'broken_link' ? 0xf59e0b : 0xf43f5e,
+          color: reasonValue === 'broken_link' ? 0xf59e0b : 0xe11d48,
           thumbnail: item ? getDiscordThumbnail(item.coverUrl) : undefined,
           fields,
-          footer: { text: 'Archivo de Cómics' },
+          footer: { text: 'Arkaya Comics' },
           timestamp: new Date().toISOString()
         }]
       });
@@ -1153,6 +1358,8 @@
     function renderBatch() {
       const readSet = getReadSet();
       const slice = currentFiltered.slice(0, visibleCount);
+      statsText.textContent = `Mostrando ${slice.length} de ${currentFiltered.length}`;
+
       if (!currentFiltered.length) {
         grid.innerHTML = '<div class="status-msg">No se encontraron cómics con ese filtro.</div>';
         loadMoreWrap.style.display = 'none';
@@ -1167,36 +1374,38 @@
         const card = document.createElement('article');
         card.className = 'card' + (isRead ? ' is-read' : '');
 
+        const host = detectHost(comic);
         const synopsisText = comic.synopsis || (isFolder ? 'Carpeta de grapas organizada por números.' : '');
-        const pills = [comic.publisher, comic.character, comic.collection].filter(Boolean);
-        const pillsHtml = pills.length
-          ? `<div class="meta-pills">${pills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join('')}</div>`
-          : '';
-        const primaryBtnHtml = isFolder
+        const mainActionHtml = isFolder
           ? `<button type="button" class="btn btn-primary folder-btn">Grapas (${issuesCount})</button>`
           : `<a class="btn btn-primary" href="${escapeHtml(comic.cloudReadUrl || '#')}" target="_blank" rel="noopener noreferrer">Descargar</a>`;
 
         card.innerHTML = `
           <div class="cover-wrap open-trigger">
             <img src="${resolveCover(comic.coverUrl)}" alt="${escapeHtml(comic.title || '')}" loading="lazy" />
-            ${isFolder ? `<span class="folder-tag">Grapas (${issuesCount})</span>` : ''}
-            ${isRead ? `<span class="read-tag">LEÍDO</span>` : ''}
+            ${comic.publisher ? `<span class="badge">${escapeHtml(comic.publisher)}</span>` : ''}
+            ${isFolder ? `<span class="badge badge-folder">Grapas (${issuesCount})</span>` : ''}
+            ${comic.year ? `<span class="year-badge">${escapeHtml(comic.year)}</span>` : ''}
+            ${host ? `<span class="host-pill">${escapeHtml(host)}</span>` : ''}
+            ${isRead ? `<span class="read-pill">LEÍDO</span>` : ''}
           </div>
           <div class="card-body">
-            ${pillsHtml}
             <h3 class="card-title open-trigger">${escapeHtml(comic.title || 'Sin título')}</h3>
+            <div class="card-meta">${escapeHtml([comic.character, comic.collection].filter(Boolean).join(' • '))}</div>
             <div class="synopsis-wrap">
               <p class="card-synopsis">${escapeHtml(synopsisText)}</p>
               ${synopsisText ? `<div class="synopsis-tooltip">${escapeHtml(synopsisText)}</div>` : ''}
             </div>
             <div class="card-actions">
-              ${primaryBtnHtml}
-              <button type="button" class="btn btn-secondary report-btn">Reportar</button>
+              <button type="button" class="btn btn-secondary detail-btn">Detalles</button>
+              ${mainActionHtml}
+              <button type="button" class="btn-report-mini report-btn" title="Reportar">!</button>
             </div>
           </div>
         `;
 
         card.querySelectorAll('.open-trigger').forEach((el) => el.addEventListener('click', () => handleItemOpen(comic)));
+        card.querySelector('.detail-btn').addEventListener('click', () => openDetailModal(comic));
         const folderBtn = card.querySelector('.folder-btn');
         if (folderBtn) folderBtn.addEventListener('click', () => openFolderModal(comic));
         card.querySelector('.report-btn').addEventListener('click', () => openReportModalForItem(comic));
@@ -1206,42 +1415,56 @@
       loadMoreWrap.style.display = currentFiltered.length > visibleCount ? 'block' : 'none';
     }
 
+    function sortComics(list, mode) {
+      const copy = [...list];
+      if (mode === 'title-asc') return copy.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es', { sensitivity: 'base' }));
+      if (mode === 'year-desc') return copy.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+      if (mode === 'year-asc') return copy.sort((a, b) => (Number(a.year) || 0) - (Number(b.year) || 0));
+      return copy;
+    }
+
     function applyFilters() {
       visibleCount = PAGE_SIZE;
-      unreadFilterBtn.classList.toggle('active', onlyUnreadActive);
+      syncChipStates();
       const readSet = getReadSet();
       const q = searchInput.value.trim().toLowerCase();
       const pub = publisherFilter.value;
       const ch = characterFilter.value;
       const col = collectionFilter.value;
+      const host = hostFilter.value;
+      const sortMode = sortSelect.value;
 
-      currentFiltered = allComics.filter((c) => {
+      const filtered = allComics.filter((c) => {
         const matchesPub = !pub || c.publisher === pub;
         const matchesCh = !ch || c.character === ch;
         const matchesCol = !col || c.collection === col;
-        const matchesUnread = !onlyUnreadActive || !readSet.has(getComicKey(c));
+        const matchesHost = !host || detectHost(c) === host;
+        const matchesUnread = !onlyUnreadChipActive || !readSet.has(getComicKey(c));
         const issuesText = Array.isArray(c.issues) ? c.issues.map((i) => `${i.issueNumber || ''} ${i.title || ''}`).join(' ') : '';
         const haystack = [c.title, c.character, c.collection, c.publisher, c.synopsis || '', String(c.year || ''), issuesText].join(' ').toLowerCase();
-        return matchesPub && matchesCh && matchesCol && matchesUnread && (!q || haystack.includes(q));
+        return matchesPub && matchesCh && matchesCol && matchesHost && matchesUnread && (!q || haystack.includes(q));
       });
 
+      currentFiltered = sortComics(filtered, sortMode);
       renderBatch();
     }
 
-    unreadFilterBtn.addEventListener('click', () => { onlyUnreadActive = !onlyUnreadActive; applyFilters(); });
-    resetFiltersBtn.addEventListener('click', () => {
-      searchInput.value = ''; publisherFilter.value = ''; characterFilter.value = ''; collectionFilter.value = '';
-      onlyUnreadActive = false; applyFilters();
-    });
     randomBtn.addEventListener('click', () => {
       const pool = currentFiltered.length ? currentFiltered : allComics;
       if (pool.length) handleItemOpen(pool[Math.floor(Math.random() * pool.length)]);
+    });
+    viewToggleBtn.addEventListener('click', () => {
+      isCompactView = !isCompactView;
+      grid.classList.toggle('compact', isCompactView);
+      viewToggleBtn.textContent = isCompactView ? 'Vista cuadrícula' : 'Vista compacta';
     });
     loadMoreBtn.addEventListener('click', () => { visibleCount += PAGE_SIZE; renderBatch(); });
     searchInput.addEventListener('input', applyFilters);
     publisherFilter.addEventListener('change', applyFilters);
     characterFilter.addEventListener('change', applyFilters);
     collectionFilter.addEventListener('change', applyFilters);
+    hostFilter.addEventListener('change', applyFilters);
+    sortSelect.addEventListener('change', applyFilters);
 
     async function init() {
       try {
@@ -1257,12 +1480,13 @@
         const foldersList = foldersRaw.map((f) => ({ ...f, isFolder: true, issues: Array.isArray(f.issues) ? f.issues : [] }));
 
         allComics = [...foldersList, ...comicsList];
-        populateFilters(allComics);
+        renderRecent(allComics);
+        populateFiltersAndChips(allComics);
         updateFooterSummary();
         currentFiltered = [...allComics];
         renderBatch();
       } catch {
-        totalCountPill.textContent = 'Error';
+        statsText.textContent = 'Error de carga';
         grid.innerHTML = '<div class="status-msg">No se pudo cargar el catálogo desde la API.</div>';
       }
     }
