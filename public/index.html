@@ -50,6 +50,26 @@
       flex: 1;
     }
 
+    /* Banner modo admin */
+    .admin-banner {
+      display: none;
+      margin-top: 1.1rem;
+      background: rgba(225, 29, 72, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      border-radius: 10px;
+      padding: 0.65rem 1rem;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+    .admin-banner.active { display: flex; }
+    .admin-badge {
+      font-weight: 700;
+      color: #fda4af;
+    }
+
     /* Recientes */
     .recent-section {
       margin-top: 1.5rem;
@@ -392,6 +412,11 @@
       border: 1px solid var(--border);
     }
     .btn-secondary:hover { border-color: var(--muted); }
+    .btn-admin.active {
+      background: rgba(244, 63, 94, 0.2);
+      border-color: var(--accent);
+      color: #fda4af;
+    }
     .btn-report-mini {
       background: transparent;
       color: #fca5a5;
@@ -410,6 +435,45 @@
       background: rgba(16, 185, 129, 0.18);
       border-color: var(--read-color);
       color: #6ee7b7;
+    }
+
+    /* Controles admin en cada tarjeta */
+    .admin-card-bar {
+      display: none;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+      padding-top: 0.45rem;
+      border-top: 1px dashed var(--border);
+    }
+    body.admin-mode .admin-card-bar {
+      display: flex;
+    }
+    .btn-edit-mini, .btn-delete-mini {
+      flex: 1;
+      padding: 0.36rem 0.5rem;
+      font-size: 0.73rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .btn-edit-mini {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: #93c5fd;
+    }
+    .btn-edit-mini:hover {
+      background: rgba(59, 130, 246, 0.28);
+      color: #fff;
+    }
+    .btn-delete-mini {
+      background: rgba(225, 29, 72, 0.15);
+      border-color: rgba(244, 63, 94, 0.4);
+      color: #fda4af;
+    }
+    .btn-delete-mini:hover {
+      background: var(--accent);
+      color: #fff;
     }
 
     .load-more-wrap {
@@ -590,6 +654,15 @@
       font-size: 0.9rem;
       font-family: inherit;
     }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
     .reason-group {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -647,6 +720,11 @@
   </header>
 
   <div class="container">
+    <div class="admin-banner" id="adminBanner">
+      <span class="admin-badge">🛡️ Modo Administrador activo — puedes editar o eliminar publicaciones y avisar actualizaciones.</span>
+      <button class="btn btn-secondary btn-sm" id="exitAdminBtn" type="button">Salir de admin</button>
+    </div>
+
     <section class="recent-section" id="recentSection" style="display:none">
       <div class="recent-header">
         <h2>Agregados recientemente</h2>
@@ -670,6 +748,7 @@
 
       <div class="toolbar-right">
         <button class="btn btn-primary btn-sm" id="openAddComicBtn" type="button">+ Agregar cómic</button>
+        <button class="btn btn-secondary btn-sm btn-admin" id="toggleAdminBtn" type="button">🛡️ Admin</button>
         <button class="btn btn-secondary btn-sm" id="randomBtn" type="button">🎲 Aleatorio</button>
         <button class="btn btn-secondary btn-sm" id="viewToggleBtn" type="button">Vista compacta</button>
         <span class="stats" id="statsText">Cargando catálogo...</span>
@@ -694,60 +773,86 @@
     </div>
   </footer>
 
-  <!-- Modal agregar cómic -->
-  <div class="modal-backdrop" id="addComicModal">
+  <!-- Modal clave admin -->
+  <div class="modal-backdrop" id="adminAuthModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h2>Acceso de administrador</h2>
+        <button class="btn btn-secondary btn-sm" id="closeAdminAuthBtn" type="button">✕</button>
+      </div>
+      <form id="adminAuthForm">
+        <div class="field">
+          <label for="adminPassInput">Clave de administración</label>
+          <input id="adminPassInput" placeholder="Ingresa tu clave..." required type="password" />
+        </div>
+        <div class="feedback-msg" id="adminAuthFeedback" style="color:#fda4af;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-secondary" id="cancelAdminAuthBtn" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal agregar / editar cómic -->
+  <div class="modal-backdrop" id="comicFormModal">
     <div class="modal">
       <div class="modal-header">
-        <h2>Agregar cómic y avisar novedad</h2>
-        <button class="btn btn-secondary btn-sm" id="closeAddComicBtn" type="button">✕</button>
+        <h2 id="comicFormModalTitle">Agregar cómic y avisar novedad</h2>
+        <button class="btn btn-secondary btn-sm" id="closeComicFormBtn" type="button">✕</button>
       </div>
-      <form id="addComicForm">
+      <form id="comicForm">
+        <input id="editingComicKeyInput" type="hidden" />
         <div class="form-grid">
           <div class="field">
-            <label for="newTitleInput">Título *</label>
-            <input id="newTitleInput" required type="text" />
+            <label for="formTitleInput">Título *</label>
+            <input id="formTitleInput" required type="text" />
           </div>
           <div class="field">
-            <label for="newYearInput">Año</label>
-            <input id="newYearInput" max="2099" min="1900" type="number" />
-          </div>
-        </div>
-        <div class="form-grid">
-          <div class="field">
-            <label for="newPublisherInput">Editorial</label>
-            <input id="newPublisherInput" placeholder="DC Comics, Marvel..." type="text" />
-          </div>
-          <div class="field">
-            <label for="newCharacterInput">Personaje</label>
-            <input id="newCharacterInput" placeholder="Batman, Superman o Loki; Thor..." type="text" />
+            <label for="formYearInput">Año</label>
+            <input id="formYearInput" max="2099" min="1900" type="number" />
           </div>
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="newCollectionInput">Colección</label>
-            <input id="newCollectionInput" placeholder="Omnibus, Grapas..." type="text" />
+            <label for="formPublisherInput">Editorial</label>
+            <input id="formPublisherInput" placeholder="DC Comics, Marvel..." type="text" />
           </div>
           <div class="field">
-            <label for="newByInput">Subido por</label>
-            <input id="newByInput" placeholder="Samael" type="text" />
+            <label for="formCharacterInput">Personaje</label>
+            <input id="formCharacterInput" placeholder="Batman, Superman o Loki; Thor..." type="text" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="formCollectionInput">Colección</label>
+            <input id="formCollectionInput" placeholder="Omnibus, Grapas..." type="text" />
+          </div>
+          <div class="field">
+            <label for="formByInput">Subido / Actualizado por</label>
+            <input id="formByInput" placeholder="Samael" type="text" />
           </div>
         </div>
         <div class="field">
-          <label for="newUrlInput">Enlace de descarga *</label>
-          <input id="newUrlInput" placeholder="https://..." required type="url" />
+          <label for="formUrlInput">Enlace de descarga *</label>
+          <input id="formUrlInput" placeholder="https://..." required type="url" />
         </div>
         <div class="field">
-          <label for="newCoverInput">URL de portada *</label>
-          <input id="newCoverInput" placeholder="https://..." required type="url" />
+          <label for="formCoverInput">URL de portada *</label>
+          <input id="formCoverInput" placeholder="https://..." required type="url" />
         </div>
         <div class="field">
-          <label for="newSynopsisInput">Sinopsis</label>
-          <textarea id="newSynopsisInput" rows="3"></textarea>
+          <label for="formSynopsisInput">Sinopsis</label>
+          <textarea id="formSynopsisInput" rows="3"></textarea>
         </div>
-        <div class="feedback-msg" id="addComicFeedback"></div>
+        <label class="checkbox-row" id="notifyUpdateRow" style="display:none;">
+          <input checked id="notifyUpdateCheckbox" type="checkbox" />
+          <span>Enviar alerta de actualización al canal de novedades en Discord</span>
+        </label>
+        <div class="feedback-msg" id="comicFormFeedback"></div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">
-          <button class="btn btn-secondary" id="cancelAddComicBtn" type="button">Cerrar</button>
-          <button class="btn btn-primary" id="submitAddComicBtn" type="submit">Publicar y avisar</button>
+          <button class="btn btn-secondary" id="cancelComicFormBtn" type="button">Cerrar</button>
+          <button class="btn btn-primary" id="submitComicFormBtn" type="submit">Publicar y avisar</button>
         </div>
       </form>
     </div>
@@ -847,7 +952,9 @@
     const DISCORD_REPORT_WEBHOOK_URL = 'https://discord.com/api/webhooks/1578297719288500397/EAqVk1NtbgycXlCmLYJpjg4EzjEi328A8F-_Ckr6IjS10mAVXxq3PRsL1Fkm7e5H56x8';
     const DISCORD_NEWS_WEBHOOK_URL = 'https://discord.com/api/webhooks/1578299780596113488/3Fbsvwh4H0xaeVSKp1Qjg_gBVNMvxFL_LS5ZXb5yWutV6_aKXICtQAlpjj044PPdZZWJ';
 
+    const ADMIN_PASSCODE = 'arkaya2026';
     const STORAGE_READ_KEY = 'arkaya_comics_read_ids_v1';
+    const STORAGE_ADMIN_KEY = 'arkaya_comics_admin_v1';
     const PAGE_SIZE = 12;
 
     let allComics = [];
@@ -856,6 +963,17 @@
     let activeComic = null;
     let onlyUnreadChipActive = false;
     let isCompactView = false;
+    let isAdmin = false;
+
+    const adminBanner = document.getElementById('adminBanner');
+    const toggleAdminBtn = document.getElementById('toggleAdminBtn');
+    const exitAdminBtn = document.getElementById('exitAdminBtn');
+    const adminAuthModal = document.getElementById('adminAuthModal');
+    const closeAdminAuthBtn = document.getElementById('closeAdminAuthBtn');
+    const cancelAdminAuthBtn = document.getElementById('cancelAdminAuthBtn');
+    const adminAuthForm = document.getElementById('adminAuthForm');
+    const adminPassInput = document.getElementById('adminPassInput');
+    const adminAuthFeedback = document.getElementById('adminAuthFeedback');
 
     const recentSection = document.getElementById('recentSection');
     const recentRow = document.getElementById('recentRow');
@@ -877,12 +995,16 @@
     const loadMoreWrap = document.getElementById('loadMoreWrap');
     const loadMoreBtn = document.getElementById('loadMoreBtn');
 
-    const addComicModal = document.getElementById('addComicModal');
-    const closeAddComicBtn = document.getElementById('closeAddComicBtn');
-    const cancelAddComicBtn = document.getElementById('cancelAddComicBtn');
-    const addComicForm = document.getElementById('addComicForm');
-    const addComicFeedback = document.getElementById('addComicFeedback');
-    const submitAddComicBtn = document.getElementById('submitAddComicBtn');
+    const comicFormModal = document.getElementById('comicFormModal');
+    const comicFormModalTitle = document.getElementById('comicFormModalTitle');
+    const closeComicFormBtn = document.getElementById('closeComicFormBtn');
+    const cancelComicFormBtn = document.getElementById('cancelComicFormBtn');
+    const comicForm = document.getElementById('comicForm');
+    const editingComicKeyInput = document.getElementById('editingComicKeyInput');
+    const notifyUpdateRow = document.getElementById('notifyUpdateRow');
+    const notifyUpdateCheckbox = document.getElementById('notifyUpdateCheckbox');
+    const comicFormFeedback = document.getElementById('comicFormFeedback');
+    const submitComicFormBtn = document.getElementById('submitComicFormBtn');
 
     const modal = document.getElementById('detailModal');
     const modalCover = document.getElementById('modalCover');
@@ -924,6 +1046,16 @@
         .replace(/"/g, '&quot;');
     }
 
+    function slugify(text) {
+      return String(text || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60);
+    }
+
     function splitCharacters(value) {
       return String(value || '')
         .split(/[,;]+/)
@@ -955,8 +1087,20 @@
       } catch {}
     }
 
+    function setAdminState(active) {
+      isAdmin = Boolean(active);
+      document.body.classList.toggle('admin-mode', isAdmin);
+      adminBanner.classList.toggle('active', isAdmin);
+      toggleAdminBtn.classList.toggle('active', isAdmin);
+      toggleAdminBtn.textContent = isAdmin ? '🛡️ Admin ON' : '🛡️ Admin';
+      try {
+        if (isAdmin) sessionStorage.setItem(STORAGE_ADMIN_KEY, '1');
+        else sessionStorage.removeItem(STORAGE_ADMIN_KEY);
+      } catch {}
+    }
+
     function getComicKey(comic) {
-      return String(comic.id || comic.title || '');
+      return String(comic.id || comic._id || comic.title || '');
     }
 
     function resolveCover(url) {
@@ -1011,7 +1155,8 @@
       }
     }
 
-    function buildNewsEmbed(item) {
+    function buildNewsEmbed(item, mode = 'new', changesText = '') {
+      const isUpdate = mode === 'update';
       const title = item.title || 'Sin título';
       const meta = [item.publisher, ...splitCharacters(item.character), item.collection, item.year].filter(Boolean).join(' • ');
       const host = detectHost(item);
@@ -1025,7 +1170,10 @@
         fields.push({ name: '🏷️ Ficha', value: [meta, host].filter(Boolean).join(' · '), inline: false });
       }
       if (item.uploadedBy) {
-        fields.push({ name: '👤 Aporte', value: item.uploadedBy, inline: true });
+        fields.push({ name: isUpdate ? '🛠️ Actualizado por' : '👤 Aporte', value: item.uploadedBy, inline: true });
+      }
+      if (isUpdate && changesText) {
+        fields.push({ name: '✏️ Cambios', value: changesText, inline: false });
       }
       const links = [];
       if (item.cloudReadUrl) links.push(`[Descargar / Leer](${item.cloudReadUrl})`);
@@ -1035,9 +1183,11 @@
 
       return {
         author: { name: 'Arkaya Comics · Novedades' },
-        title: '🆕 Nuevo cómic agregado',
-        description: 'Se añadió contenido nuevo al catálogo.',
-        color: 0xe11d48,
+        title: isUpdate ? '🔄 Publicación actualizada' : '🆕 Nuevo cómic agregado',
+        description: isUpdate
+          ? 'Se actualizó la información o enlace de una publicación del catálogo.'
+          : 'Se añadió contenido nuevo al catálogo.',
+        color: isUpdate ? 0x3b82f6 : 0xe11d48,
         thumbnail: getDiscordThumbnail(item.coverUrl),
         fields,
         footer: { text: 'Arkaya Comics' },
@@ -1259,32 +1409,183 @@
       reportModal.classList.add('open');
     }
 
-    openAddComicBtn.addEventListener('click', () => {
-      addComicFeedback.textContent = '';
-      addComicModal.classList.add('open');
-    });
-    closeAddComicBtn.addEventListener('click', () => addComicModal.classList.remove('open'));
-    cancelAddComicBtn.addEventListener('click', () => addComicModal.classList.remove('open'));
-    addComicModal.addEventListener('click', (e) => {
-      if (e.target === addComicModal) addComicModal.classList.remove('open');
+    function openAddComicModal() {
+      comicForm.reset();
+      editingComicKeyInput.value = '';
+      comicFormModalTitle.textContent = 'Agregar cómic y avisar novedad';
+      submitComicFormBtn.textContent = 'Publicar y avisar';
+      notifyUpdateRow.style.display = 'none';
+      comicFormFeedback.textContent = '';
+      comicFormModal.classList.add('open');
+    }
+
+    function openEditComicModal(comic) {
+      if (!comic) return;
+      editingComicKeyInput.value = getComicKey(comic);
+      comicFormModalTitle.textContent = 'Editar publicación';
+      submitComicFormBtn.textContent = 'Guardar cambios';
+      document.getElementById('formTitleInput').value = comic.title || '';
+      document.getElementById('formYearInput').value = comic.year || '';
+      document.getElementById('formPublisherInput').value = comic.publisher || '';
+      document.getElementById('formCharacterInput').value = comic.character || '';
+      document.getElementById('formCollectionInput').value = comic.collection || '';
+      document.getElementById('formByInput').value = comic.uploadedBy || 'Admin';
+      document.getElementById('formUrlInput').value = comic.cloudReadUrl || '';
+      document.getElementById('formCoverInput').value = comic.coverUrl || '';
+      document.getElementById('formSynopsisInput').value = comic.synopsis || '';
+      notifyUpdateRow.style.display = 'flex';
+      notifyUpdateCheckbox.checked = true;
+      comicFormFeedback.textContent = '';
+      comicFormModal.classList.add('open');
+    }
+
+    function closeComicFormModal() {
+      comicFormModal.classList.remove('open');
+    }
+
+    async function deleteComicItem(comic) {
+      if (!comic || !isAdmin) return;
+      const title = comic.title || 'esta publicación';
+      const ok = window.confirm(`¿Seguro que deseas eliminar "${title}" del catálogo?`);
+      if (!ok) return;
+
+      const key = getComicKey(comic);
+      try {
+        await fetch(`${COMICS_API_URL}/${encodeURIComponent(key)}`, { method: 'DELETE' });
+      } catch {}
+
+      allComics = allComics.filter((c) => getComicKey(c) !== key);
+      if (activeComic && getComicKey(activeComic) === key) {
+        activeComic = null;
+        modal.classList.remove('open');
+        setUrlComicParam(null);
+      }
+      renderRecent(allComics);
+      populateFiltersAndChips(allComics);
+      updateFooterSummary();
+      applyFilters();
+    }
+
+    toggleAdminBtn.addEventListener('click', () => {
+      if (isAdmin) {
+        setAdminState(false);
+        return;
+      }
+      adminPassInput.value = '';
+      adminAuthFeedback.textContent = '';
+      adminAuthModal.classList.add('open');
+      setTimeout(() => adminPassInput.focus(), 50);
     });
 
-    addComicForm.addEventListener('submit', async (e) => {
+    exitAdminBtn.addEventListener('click', () => setAdminState(false));
+    closeAdminAuthBtn.addEventListener('click', () => adminAuthModal.classList.remove('open'));
+    cancelAdminAuthBtn.addEventListener('click', () => adminAuthModal.classList.remove('open'));
+    adminAuthModal.addEventListener('click', (e) => {
+      if (e.target === adminAuthModal) adminAuthModal.classList.remove('open');
+    });
+
+    adminAuthForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (adminPassInput.value === ADMIN_PASSCODE) {
+        setAdminState(true);
+        adminAuthModal.classList.remove('open');
+      } else {
+        adminAuthFeedback.textContent = 'Clave incorrecta.';
+      }
+    });
+
+    openAddComicBtn.addEventListener('click', openAddComicModal);
+    closeComicFormBtn.addEventListener('click', closeComicFormModal);
+    cancelComicFormBtn.addEventListener('click', closeComicFormModal);
+    comicFormModal.addEventListener('click', (e) => {
+      if (e.target === comicFormModal) closeComicFormModal();
+    });
+
+    comicForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editingKey = editingComicKeyInput.value;
+      const isEditing = Boolean(editingKey);
+      const existing = isEditing ? allComics.find((c) => getComicKey(c) === editingKey) : null;
+
       const payload = {
-        title: document.getElementById('newTitleInput').value.trim(),
-        year: parseInt(document.getElementById('newYearInput').value, 10) || new Date().getFullYear(),
-        publisher: document.getElementById('newPublisherInput').value.trim() || 'Independiente',
-        character: document.getElementById('newCharacterInput').value.trim() || 'Varios',
-        collection: document.getElementById('newCollectionInput').value.trim() || 'General',
-        uploadedBy: document.getElementById('newByInput').value.trim() || 'Comunidad',
-        cloudReadUrl: document.getElementById('newUrlInput').value.trim(),
-        coverUrl: document.getElementById('newCoverInput').value.trim(),
-        synopsis: document.getElementById('newSynopsisInput').value.trim()
+        title: document.getElementById('formTitleInput').value.trim(),
+        year: parseInt(document.getElementById('formYearInput').value, 10) || new Date().getFullYear(),
+        publisher: document.getElementById('formPublisherInput').value.trim() || 'Independiente',
+        character: document.getElementById('formCharacterInput').value.trim() || 'Varios',
+        collection: document.getElementById('formCollectionInput').value.trim() || 'General',
+        uploadedBy: document.getElementById('formByInput').value.trim() || (isEditing ? 'Admin' : 'Comunidad'),
+        cloudReadUrl: document.getElementById('formUrlInput').value.trim(),
+        coverUrl: document.getElementById('formCoverInput').value.trim(),
+        synopsis: document.getElementById('formSynopsisInput').value.trim()
       };
 
-      submitAddComicBtn.disabled = true;
-      let created = payload;
+      submitComicFormBtn.disabled = true;
+
+      if (isEditing && existing) {
+        const changedFields = [];
+        if ((existing.title || '') !== payload.title) changedFields.push('Título');
+        if (String(existing.year || '') !== String(payload.year || '')) changedFields.push('Año');
+        if ((existing.publisher || '') !== payload.publisher) changedFields.push('Editorial');
+        if ((existing.character || '') !== payload.character) changedFields.push('Personaje');
+        if ((existing.collection || '') !== payload.collection) changedFields.push('Colección');
+        if ((existing.cloudReadUrl || '') !== payload.cloudReadUrl) changedFields.push('Enlace de descarga');
+        if ((existing.coverUrl || '') !== payload.coverUrl) changedFields.push('Portada');
+        if ((existing.synopsis || '') !== payload.synopsis) changedFields.push('Sinopsis');
+
+        const updatedItem = {
+          ...existing,
+          ...payload,
+          id: existing.id || existing._id || editingKey
+        };
+
+        try {
+          const res = await fetch(`${COMICS_API_URL}/${encodeURIComponent(editingKey)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedItem)
+          });
+          if (res.ok) {
+            const data = await res.json().catch(() => null);
+            Object.assign(updatedItem, data?.comic || data || {});
+          }
+        } catch {}
+
+        let sentUpdateAlert = false;
+        if (notifyUpdateCheckbox.checked) {
+          const changesSummary = changedFields.length
+            ? `Se actualizó: **${changedFields.join(', ')}**.`
+            : 'Se revisó y actualizó la publicación.';
+          sentUpdateAlert = await sendDiscordEmbed(DISCORD_NEWS_WEBHOOK_URL, {
+            embeds: [buildNewsEmbed(updatedItem, 'update', changesSummary)]
+          });
+        }
+
+        allComics = allComics.map((c) => (getComicKey(c) === editingKey ? updatedItem : c));
+        if (activeComic && getComicKey(activeComic) === editingKey) {
+          openDetailModal(updatedItem);
+        }
+
+        submitComicFormBtn.disabled = false;
+        renderRecent(allComics);
+        populateFiltersAndChips(allComics);
+        updateFooterSummary();
+        applyFilters();
+
+        comicFormFeedback.textContent = notifyUpdateCheckbox.checked
+          ? (sentUpdateAlert
+              ? '¡Cambios guardados y alerta de actualización enviada a Discord!'
+              : 'Cambios guardados en el catálogo.')
+          : 'Cambios guardados en el catálogo.';
+        return;
+      }
+
+      const newComic = {
+        id: `${slugify(payload.title) || 'comic'}-${Date.now().toString(36)}`,
+        ...payload,
+        pages: []
+      };
+
+      let created = newComic;
       try {
         const res = await fetch(COMICS_API_URL, {
           method: 'POST',
@@ -1292,21 +1593,25 @@
           body: JSON.stringify(payload)
         });
         if (res.ok) {
-          const data = await res.json();
-          created = data.comic || data || payload;
+          const data = await res.json().catch(() => null);
+          created = data?.comic || data || newComic;
         }
       } catch {}
 
-      await sendDiscordEmbed(DISCORD_NEWS_WEBHOOK_URL, { embeds: [buildNewsEmbed(created)] });
-      submitAddComicBtn.disabled = false;
+      const sentNewAlert = await sendDiscordEmbed(DISCORD_NEWS_WEBHOOK_URL, {
+        embeds: [buildNewsEmbed(created, 'new', '')]
+      });
 
+      submitComicFormBtn.disabled = false;
       allComics.unshift(created);
       renderRecent(allComics);
       populateFiltersAndChips(allComics);
       updateFooterSummary();
       applyFilters();
-      addComicForm.reset();
-      addComicFeedback.textContent = '¡Cómic agregado y novedad enviada a Discord!';
+      comicForm.reset();
+      comicFormFeedback.textContent = sentNewAlert
+        ? '¡Cómic publicado y novedad enviada a Discord!'
+        : 'Cómic agregado al catálogo.';
     });
 
     modalReadBtn.addEventListener('click', () => {
@@ -1440,6 +1745,10 @@
               ${mainActionHtml}
               <button type="button" class="btn-report-mini report-btn" title="Reportar">!</button>
             </div>
+            <div class="admin-card-bar">
+              <button type="button" class="btn-edit-mini edit-btn">✏️ Editar</button>
+              <button type="button" class="btn-delete-mini delete-btn">🗑️ Eliminar</button>
+            </div>
           </div>
         `;
 
@@ -1448,6 +1757,8 @@
         const folderBtn = card.querySelector('.folder-btn');
         if (folderBtn) folderBtn.addEventListener('click', () => openFolderModal(comic));
         card.querySelector('.report-btn').addEventListener('click', () => openReportModalForItem(comic));
+        card.querySelector('.edit-btn').addEventListener('click', () => openEditComicModal(comic));
+        card.querySelector('.delete-btn').addEventListener('click', () => deleteComicItem(comic));
         grid.appendChild(card);
       });
 
@@ -1508,6 +1819,12 @@
 
     async function init() {
       try {
+        try {
+          if (sessionStorage.getItem(STORAGE_ADMIN_KEY) === '1') {
+            setAdminState(true);
+          }
+        } catch {}
+
         const [comicsRes, foldersRes] = await Promise.all([
           fetch(`${COMICS_API_URL}?t=${Date.now()}`),
           fetch(`${FOLDERS_API_URL}?t=${Date.now()}`).catch(() => null)
