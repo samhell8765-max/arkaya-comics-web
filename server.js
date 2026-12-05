@@ -12,6 +12,11 @@ const STORAGE_PATH = path.join(__dirname, 'storage');
 const UPLOAD_KEY = process.env.UPLOAD_KEY || '';
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
+const GITHUB_REPO = process.env.GITHUB_REPO || '';
+const GITHUB_BRANCH = process.env.GITHUB_BRANCH || 'main';
+const GITHUB_COMICS_PATH = process.env.GITHUB_COMICS_PATH || 'data/comics.json';
+
 const MAX_COVER_SIZE = 10 * 1024 * 1024; // 10 MB máximo para portada
 const IMAGE_EXTS = new Set(['.webp', '.jpg', '.jpeg', '.png']);
 const VALID_REPORT_REASONS = new Set(['broken_link', 'inappropriate_content']);
@@ -96,6 +101,71 @@ function readReports() {
 
 function writeReports(reports) {
   writeJsonArray(REPORTS_PATH, reports);
+}
+
+async function syncComicsToGitHub(commitMessage = 'chore: sync comics catalog') {
+  if (!GITHUB_TOKEN || !GITHUB_REPO) return;
+  if (typeof fetch !== 'function') {
+    console.warn('[ComicsWeb] fetch no disponible en esta versión de Node para sincronizar con GitHub.');
+    return;
+  }
+
+  try {
+    const comics = readComics();
+    const folders = readFolders().map((f) => ({
+      ...f,
+      isFolder: true,
+      issues: Array.isArray(f.issues) ? f.issues : []
+    }));
+    const payloadData = {
+      updatedAt: new Date().toISOString(),
+      comics,
+      folders
+    };
+
+    const apiBase = `https://api.github.com/repos/${GITHUB_REPO}/contents/${encodeURIComponent(GITHUB_COMICS_PATH).replace(/%2F/g, '/')}`;
+    const headers = {
+      Authorization: `Bearer ${GITHUB_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'User-Agent': 'crow-comics-web'
+    };
+
+    let sha;
+    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(GITHUB_BRANCH)}`, { headers });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      if (existing && existing.sha) sha = existing.sha;
+    } else if (getRes.status !== 404) {
+      const errText = await getRes.text();
+      console.error(`[ComicsWeb] Error consultando archivo en GitHub (${getRes.status}): ${errText}`);
+      return;
+    }
+
+    const contentBase64 = Buffer.from(JSON.stringify(payloadData, null, 2), 'utf8').toString('base64');
+    const body = {
+      message: commitMessage,
+      content: contentBase64,
+      branch: GITHUB_BRANCH
+    };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(apiBase, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(body)
+    });
+
+    if (!putRes.ok) {
+      const putErr = await putRes.text();
+      console.error(`[ComicsWeb] Error sincronizando con GitHub (${putRes.status}): ${putErr}`);
+      return;
+    }
+
+    console.log(`[ComicsWeb] Sincronizado con GitHub (${GITHUB_REPO}@${GITHUB_BRANCH}:${GITHUB_COMICS_PATH})`);
+  } catch (err) {
+    console.error('[ComicsWeb] Excepción al sincronizar con GitHub:', err.message);
+  }
 }
 
 function slugify(text) {
@@ -352,6 +422,7 @@ app.post('/api/folders', (req, res) => {
     const folders = readFolders();
     folders.unshift(newFolder);
     writeFolders(folders);
+    syncComicsToGitHub(`feat: add folder "${title}"`);
 
     return res.status(201).json({ folder: newFolder });
   });
@@ -441,6 +512,7 @@ app.post('/api/folders/:folderId/issues', (req, res) => {
     folder.issues.push(issue);
     folders[folderIndex] = folder;
     writeFolders(folders);
+    syncComicsToGitHub(`feat: add issue "${title}" to ${folder.title}`);
 
     return res.status(201).json({ folder, issue });
   });
@@ -469,6 +541,7 @@ app.delete('/api/folders/:folderId/issues/:issueId', (req, res) => {
   folder.issues = issues;
   folders[folderIndex] = folder;
   writeFolders(folders);
+  syncComicsToGitHub(`chore: remove issue "${removedIssue.title}" from ${folder.title}`);
 
   const safeFolderId = path.basename(String(folder.id || ''));
   if (safeFolderId && typeof removedIssue.coverUrl === 'string' && removedIssue.coverUrl.startsWith(`/media/${safeFolderId}/`)) {
@@ -565,8 +638,125 @@ app.post('/api/comics', (req, res) => {
     const comics = readComics();
     comics.unshift(newComic);
     writeComics(comics);
+    syncComicsToGitHub(`feat: add comic "${title}"`);
 
     return res.status(201).json({ comic: newComic });
+  });
+});
+
+app.put('/api/comics/:id', (req, res) => {
+  const adminCheck = hasValidAdminKey(req);
+  if (!adminCheck.ok) {
+    return res.status(adminCheck.status).json({ error: adminCheck.error });
+  }
+
+  const comics = readComics();
+  const comicIndex = comics.findIndex((c) => c.id === req.params.id);
+  const folders = comicIndex === -1 ? readFolders() : null;
+  const folderIndex = folders ? folders.findIndex((f) => f.id === req.params.id) : -1;
+
+  if (comicIndex === -1 && folderIndex === -1) {
+    return res.status(404).json({ error: 'Elemento no encontrado.' });
+  }
+
+  const target = comicIndex !== -1 ? comics[comicIndex] : folders[folderIndex];
+  const isFolderItem = comicIndex === -1;
+  const safeFolder = path.basename(String(target.id || 'comic'));
+  req.uploadFolderName = safeFolder;
+
+  const handler = uploadCover.single('cover');
+  handler(req, res, (err) => {
+    const cleanupUploadedFile = () => {
+      if (req.file && req.file.path && fs.existsSync(req.file.path)) {
+        fs.rmSync(req.file.path, { force: true });
+      }
+    };
+
+    if (err) {
+      cleanupUploadedFile();
+      return res.status(400).json({ error: err.message || 'Error al procesar la portada.' });
+    }
+
+    if (req.body?.cloudReadUrl !== undefined) {
+      const linkCheck = validateHttpUrl(req.body.cloudReadUrl);
+      if (!linkCheck.valid) {
+        cleanupUploadedFile();
+        return res.status(400).json({
+          error: linkCheck.error,
+          blockedShortener: linkCheck.blockedShortener
+        });
+      }
+      target.cloudReadUrl = linkCheck.url;
+    }
+
+    if (req.body?.coverUrl !== undefined) {
+      const coverCheck = validateHttpUrl(req.body.coverUrl);
+      if (!coverCheck.valid) {
+        cleanupUploadedFile();
+        return res.status(400).json({
+          error: coverCheck.error,
+          blockedShortener: coverCheck.blockedShortener
+        });
+      }
+      if (coverCheck.url) {
+        target.coverUrl = coverCheck.url;
+      }
+    }
+
+    if (req.file) {
+      const targetDir = path.join(STORAGE_PATH, safeFolder);
+      fs.mkdirSync(targetDir, { recursive: true });
+      const destPath = path.join(targetDir, req.file.filename);
+      if (req.file.path !== destPath) {
+        fs.renameSync(req.file.path, destPath);
+      }
+      target.coverUrl = `/media/${safeFolder}/${req.file.filename}`;
+    }
+
+    if (req.body?.title !== undefined) {
+      const nextTitle = String(req.body.title).trim();
+      if (!nextTitle) {
+        cleanupUploadedFile();
+        return res.status(400).json({ error: 'El título no puede estar vacío.' });
+      }
+      target.title = nextTitle;
+    }
+
+    if (req.body?.publisher !== undefined) {
+      target.publisher = String(req.body.publisher).trim() || target.publisher;
+    }
+    if (req.body?.character !== undefined) {
+      target.character = String(req.body.character).trim() || target.character;
+    }
+    if (req.body?.collection !== undefined) {
+      target.collection = String(req.body.collection).trim() || target.collection;
+    }
+    if (req.body?.synopsis !== undefined) {
+      target.synopsis = String(req.body.synopsis).trim();
+    }
+    if (req.body?.uploadedBy !== undefined) {
+      target.uploadedBy = String(req.body.uploadedBy).trim() || target.uploadedBy;
+    }
+    if (req.body?.year !== undefined) {
+      const parsedYear = parseInt(req.body.year, 10);
+      if (Number.isFinite(parsedYear)) {
+        target.year = parsedYear;
+      }
+    }
+
+    target.updatedAt = new Date().toISOString();
+
+    if (isFolderItem) {
+      folders[folderIndex] = target;
+      writeFolders(folders);
+      syncComicsToGitHub(`chore: update folder "${target.title}"`);
+      return res.json({ folder: { ...target, isFolder: true } });
+    }
+
+    comics[comicIndex] = target;
+    writeComics(comics);
+    syncComicsToGitHub(`chore: update comic "${target.title}"`);
+    return res.json({ comic: target });
   });
 });
 
@@ -581,6 +771,7 @@ app.delete('/api/comics/:id', (req, res) => {
   if (comicIndex !== -1) {
     const [removed] = comics.splice(comicIndex, 1);
     writeComics(comics);
+    syncComicsToGitHub(`chore: delete comic "${removed.title}"`);
 
     const safeId = path.basename(String(removed.id || ''));
     if (safeId) {
@@ -597,6 +788,7 @@ app.delete('/api/comics/:id', (req, res) => {
   if (folderIndex !== -1) {
     const [removedFolder] = folders.splice(folderIndex, 1);
     writeFolders(folders);
+    syncComicsToGitHub(`chore: delete folder "${removedFolder.title}"`);
 
     const safeId = path.basename(String(removedFolder.id || ''));
     if (safeId) {
