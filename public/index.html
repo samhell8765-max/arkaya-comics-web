@@ -773,6 +773,11 @@
     </div>
   </footer>
 
+  <!-- Listas de autocompletado -->
+  <datalist id="publisherDatalist"></datalist>
+  <datalist id="characterDatalist"></datalist>
+  <datalist id="collectionDatalist"></datalist>
+
   <!-- Modal clave admin -->
   <div class="modal-backdrop" id="adminAuthModal">
     <div class="modal" style="max-width:420px;">
@@ -816,17 +821,17 @@
         <div class="form-grid">
           <div class="field">
             <label for="formPublisherInput">Editorial</label>
-            <input id="formPublisherInput" placeholder="DC Comics, Marvel..." type="text" />
+            <input id="formPublisherInput" list="publisherDatalist" autocomplete="off" placeholder="DC Comics, Marvel..." type="text" />
           </div>
           <div class="field">
             <label for="formCharacterInput">Personaje</label>
-            <input id="formCharacterInput" placeholder="Batman, Superman o Loki; Thor..." type="text" />
+            <input id="formCharacterInput" list="characterDatalist" autocomplete="off" placeholder="Batman, Superman o Loki; Thor..." type="text" />
           </div>
         </div>
         <div class="form-grid">
           <div class="field">
             <label for="formCollectionInput">Colección</label>
-            <input id="formCollectionInput" placeholder="Omnibus, Grapas..." type="text" />
+            <input id="formCollectionInput" list="collectionDatalist" autocomplete="off" placeholder="Omnibus, Grapas..." type="text" />
           </div>
           <div class="field">
             <label for="formByInput">Subido / Actualizado por</label>
@@ -948,13 +953,14 @@
 
   <script>
     const COMICS_API_URL = '/api/comics';
-    const FOLDERS_API_URL = '/api/folders';
+    const META_API_URL = '/api/meta';
     const DISCORD_REPORT_WEBHOOK_URL = 'https://discord.com/api/webhooks/1578297719288500397/EAqVk1NtbgycXlCmLYJpjg4EzjEi328A8F-_Ckr6IjS10mAVXxq3PRsL1Fkm7e5H56x8';
     const DISCORD_NEWS_WEBHOOK_URL = 'https://discord.com/api/webhooks/1578299780596113488/3Fbsvwh4H0xaeVSKp1Qjg_gBVNMvxFL_LS5ZXb5yWutV6_aKXICtQAlpjj044PPdZZWJ';
 
     const ADMIN_PASSCODE = 'arkaya2026';
     const STORAGE_READ_KEY = 'arkaya_comics_read_ids_v1';
     const STORAGE_ADMIN_KEY = 'arkaya_comics_admin_v1';
+    const STORAGE_ADMIN_SECRET_KEY = 'arkaya_comics_admin_secret_v1';
     const PAGE_SIZE = 12;
 
     let allComics = [];
@@ -964,6 +970,7 @@
     let onlyUnreadChipActive = false;
     let isCompactView = false;
     let isAdmin = false;
+    let adminSecretValue = ADMIN_PASSCODE;
 
     const adminBanner = document.getElementById('adminBanner');
     const toggleAdminBtn = document.getElementById('toggleAdminBtn');
@@ -1087,15 +1094,28 @@
       } catch {}
     }
 
-    function setAdminState(active) {
+    function getAdminHeader() {
+      const key = (adminSecretValue || ADMIN_PASSCODE || '').trim();
+      return key ? { 'x-admin-key': key } : {};
+    }
+
+    function setAdminState(active, secret = '') {
       isAdmin = Boolean(active);
+      if (active && secret) {
+        adminSecretValue = secret.trim();
+      }
       document.body.classList.toggle('admin-mode', isAdmin);
       adminBanner.classList.toggle('active', isAdmin);
       toggleAdminBtn.classList.toggle('active', isAdmin);
       toggleAdminBtn.textContent = isAdmin ? '🛡️ Admin ON' : '🛡️ Admin';
       try {
-        if (isAdmin) sessionStorage.setItem(STORAGE_ADMIN_KEY, '1');
-        else sessionStorage.removeItem(STORAGE_ADMIN_KEY);
+        if (isAdmin) {
+          sessionStorage.setItem(STORAGE_ADMIN_KEY, '1');
+          sessionStorage.setItem(STORAGE_ADMIN_SECRET_KEY, adminSecretValue);
+        } else {
+          sessionStorage.removeItem(STORAGE_ADMIN_KEY);
+          sessionStorage.removeItem(STORAGE_ADMIN_SECRET_KEY);
+        }
       } catch {}
     }
 
@@ -1225,13 +1245,24 @@
       });
     }
 
+    function fillDatalist(id, items) {
+      const dl = document.getElementById(id);
+      if (!dl) return;
+      dl.innerHTML = (items || [])
+        .filter(Boolean)
+        .map((val) => `<option value="${escapeHtml(val)}"></option>`)
+        .join('');
+    }
+
     function populateFiltersAndChips(comics) {
       const prevPub = publisherFilter.value;
       const prevCh = characterFilter.value;
       const prevCol = collectionFilter.value;
       const prevHost = hostFilter.value;
 
-      const publishers = [...new Set(comics.map((c) => c.publisher).filter(Boolean))].sort();
+      const publishers = [...new Set(comics.map((c) => c.publisher).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { sensitivity: 'base' })
+      );
 
       const characterMap = new Map();
       comics.forEach((c) => {
@@ -1246,8 +1277,14 @@
         a.localeCompare(b, 'es', { sensitivity: 'base' })
       );
 
-      const collections = [...new Set(comics.map((c) => c.collection).filter(Boolean))].sort();
+      const collections = [...new Set(comics.map((c) => c.collection).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { sensitivity: 'base' })
+      );
       const hosts = [...new Set(comics.map((c) => detectHost(c)).filter(Boolean))].sort();
+
+      fillDatalist('publisherDatalist', publishers);
+      fillDatalist('characterDatalist', characters);
+      fillDatalist('collectionDatalist', collections);
 
       publisherFilter.innerHTML = '<option value="">Todas las editoriales</option>';
       publishers.forEach((p) => {
@@ -1415,7 +1452,9 @@
       comicFormModalTitle.textContent = 'Agregar cómic y avisar novedad';
       submitComicFormBtn.textContent = 'Publicar y avisar';
       notifyUpdateRow.style.display = 'none';
+      comicFormFeedback.style.color = '#86efac';
       comicFormFeedback.textContent = '';
+      populateFiltersAndChips(allComics);
       comicFormModal.classList.add('open');
     }
 
@@ -1435,7 +1474,9 @@
       document.getElementById('formSynopsisInput').value = comic.synopsis || '';
       notifyUpdateRow.style.display = 'flex';
       notifyUpdateCheckbox.checked = true;
+      comicFormFeedback.style.color = '#86efac';
       comicFormFeedback.textContent = '';
+      populateFiltersAndChips(allComics);
       comicFormModal.classList.add('open');
     }
 
@@ -1451,8 +1492,19 @@
 
       const key = getComicKey(comic);
       try {
-        await fetch(`${COMICS_API_URL}/${encodeURIComponent(key)}`, { method: 'DELETE' });
-      } catch {}
+        const res = await fetch(`${COMICS_API_URL}/${encodeURIComponent(key)}`, {
+          method: 'DELETE',
+          headers: { ...getAdminHeader() }
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.error || `No se pudo eliminar (${res.status}). Revisa tu clave de administrador.`);
+          return;
+        }
+      } catch {
+        alert('Error de conexión al eliminar la publicación.');
+        return;
+      }
 
       allComics = allComics.filter((c) => getComicKey(c) !== key);
       if (activeComic && getComicKey(activeComic) === key) {
@@ -1486,12 +1538,13 @@
 
     adminAuthForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (adminPassInput.value === ADMIN_PASSCODE) {
-        setAdminState(true);
-        adminAuthModal.classList.remove('open');
-      } else {
-        adminAuthFeedback.textContent = 'Clave incorrecta.';
+      const entered = adminPassInput.value.trim();
+      if (!entered) {
+        adminAuthFeedback.textContent = 'Ingresa tu clave de administración.';
+        return;
       }
+      setAdminState(true, entered);
+      adminAuthModal.classList.remove('open');
     });
 
     openAddComicBtn.addEventListener('click', openAddComicModal);
@@ -1520,6 +1573,8 @@
       };
 
       submitComicFormBtn.disabled = true;
+      comicFormFeedback.style.color = '#86efac';
+      comicFormFeedback.textContent = '';
 
       if (isEditing && existing) {
         const changedFields = [];
@@ -1532,7 +1587,7 @@
         if ((existing.coverUrl || '') !== payload.coverUrl) changedFields.push('Portada');
         if ((existing.synopsis || '') !== payload.synopsis) changedFields.push('Sinopsis');
 
-        const updatedItem = {
+        let updatedItem = {
           ...existing,
           ...payload,
           id: existing.id || existing._id || editingKey
@@ -1541,14 +1596,28 @@
         try {
           const res = await fetch(`${COMICS_API_URL}/${encodeURIComponent(editingKey)}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...getAdminHeader()
+            },
             body: JSON.stringify(updatedItem)
           });
-          if (res.ok) {
-            const data = await res.json().catch(() => null);
-            Object.assign(updatedItem, data?.comic || data || {});
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            submitComicFormBtn.disabled = false;
+            comicFormFeedback.style.color = '#fda4af';
+            comicFormFeedback.textContent = data.error || `Error ${res.status}: verifica ADMIN_KEY en el servidor.`;
+            return;
           }
-        } catch {}
+
+          updatedItem = { ...updatedItem, ...(data?.comic || data?.folder || data || {}) };
+        } catch {
+          submitComicFormBtn.disabled = false;
+          comicFormFeedback.style.color = '#fda4af';
+          comicFormFeedback.textContent = 'Error de red al guardar los cambios.';
+          return;
+        }
 
         let sentUpdateAlert = false;
         if (notifyUpdateCheckbox.checked) {
@@ -1571,6 +1640,7 @@
         updateFooterSummary();
         applyFilters();
 
+        comicFormFeedback.style.color = '#86efac';
         comicFormFeedback.textContent = notifyUpdateCheckbox.checked
           ? (sentUpdateAlert
               ? '¡Cambios guardados y alerta de actualización enviada a Discord!'
@@ -1609,6 +1679,7 @@
       updateFooterSummary();
       applyFilters();
       comicForm.reset();
+      comicFormFeedback.style.color = '#86efac';
       comicFormFeedback.textContent = sentNewAlert
         ? '¡Cómic publicado y novedad enviada a Discord!'
         : 'Cómic agregado al catálogo.';
@@ -1821,20 +1892,24 @@
       try {
         try {
           if (sessionStorage.getItem(STORAGE_ADMIN_KEY) === '1') {
-            setAdminState(true);
+            const savedSecret = sessionStorage.getItem(STORAGE_ADMIN_SECRET_KEY) || ADMIN_PASSCODE;
+            setAdminState(true, savedSecret);
           }
         } catch {}
 
-        const [comicsRes, foldersRes] = await Promise.all([
+        const [comicsRes, metaRes] = await Promise.all([
           fetch(`${COMICS_API_URL}?t=${Date.now()}`),
-          fetch(`${FOLDERS_API_URL}?t=${Date.now()}`).catch(() => null)
+          fetch(`${META_API_URL}?t=${Date.now()}`).catch(() => null)
         ]);
         const comicsData = comicsRes.ok ? await comicsRes.json() : [];
-        const foldersData = foldersRes && foldersRes.ok ? await foldersRes.json() : [];
+        const metaData = metaRes && metaRes.ok ? await metaRes.json() : null;
 
         const comicsList = Array.isArray(comicsData) ? comicsData : (comicsData?.comics || []);
-        const foldersRaw = Array.isArray(foldersData) ? foldersData : (foldersData?.folders || []);
-        const foldersList = foldersRaw.map((f) => ({ ...f, isFolder: true, issues: Array.isArray(f.issues) ? f.issues : [] }));
+        const foldersRaw = Array.isArray(metaData?.folders) ? metaData.folders : [];
+        const existingIds = new Set(comicsList.map((c) => getComicKey(c)));
+        const foldersList = foldersRaw
+          .filter((f) => !existingIds.has(String(f.id || '')))
+          .map((f) => ({ ...f, isFolder: true, issues: Array.isArray(f.issues) ? f.issues : [] }));
 
         allComics = [...foldersList, ...comicsList];
         renderRecent(allComics);
