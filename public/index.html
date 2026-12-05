@@ -963,6 +963,84 @@
     const STORAGE_ADMIN_SECRET_KEY = 'arkaya_comics_admin_secret_v1';
     const PAGE_SIZE = 12;
 
+    const BLOCKED_SHORTENER_DOMAINS = new Set([
+      'bit.ly', 'bitly.com', 'j.mp', 'tinyurl.com', 'tiny.cc', 'ow.ly', 't.co',
+      'goo.gl', 'cutt.ly', 'rebrand.ly', 'rb.gy', 'short.io', 'shorturl.at',
+      'bl.ink', 't.ly', 'dub.sh', 'is.gd', 'v.gd', 'soo.gd', 'clck.ru',
+      'buff.ly', 'dlvr.it', 'lnkd.in', 'youtu.be', 'amzn.to', 'spoti.fi',
+      'x.co', 'u.to', 'qps.ru', 'ity.im', 'chilp.it', 'budurl.com', 'po.st',
+      'trib.al', 'ift.tt', 'fb.me', 'ulvis.net', 'rotf.lol', 'snip.ly',
+      'yourls.org', 'tr.im', 'cli.gs', 'twurl.nl', 'ff.im', 'mcaf.ee',
+      'urlz.fr', 'zpr.io', 'bc.vc', 'sh.st', 'shorte.st',
+      'adf.ly', 'j.gs', 'q.gs', 'u.bb', 'linkvertise.com', 'link-to.net',
+      'link-hub.net', 'link-center.net', 'direct-link.net', 'ouo.io', 'ouo.press',
+      'shrinkme.io', 'shrinke.me', 'shrinkearn.com', 'shrtfly.com', 'exe.io',
+      'adshrink.it', 'clicksfly.com', 'za.gl', 'fc.lc', 'clk.sh', 'gplinks.co',
+      'droplink.co', 'cutwin.com', 'ay.gy', 'gestyy.com', 'corneey.com',
+      'adfoc.us', 'tmearn.com', 'megaurl.in', 'earn.gg', 'loot-link.com',
+      'loot-links.com', 'lootdest.org', 'sub2get.com', 'sub2unlock.com',
+      'boost.ink', 'mboost.me', 'paster.so', 'exeo.app'
+    ]);
+
+    (async function loadExternalShortenerList() {
+      const sources = [
+        'https://raw.githubusercontent.com/PeterDaveHello/url-shorteners/master/list',
+        'https://raw.githubusercontent.com/korlabsio/urlshortener/refs/heads/main/names.txt'
+      ];
+      for (const url of sources) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3500);
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const text = await res.text();
+          text.split(/\r?\n/).forEach((line) => {
+            const clean = line
+              .trim()
+              .toLowerCase()
+              .replace(/^#.*$/, '')
+              .replace(/^\|\|/, '')
+              .replace(/\^.*$/, '')
+              .replace(/^www\./, '');
+            if (clean && clean.includes('.') && !clean.includes(' ')) {
+              BLOCKED_SHORTENER_DOMAINS.add(clean);
+            }
+          });
+        } catch {}
+      }
+    })();
+
+    function findBlockedShortener(rawUrl) {
+      if (!rawUrl) return null;
+      let parsed;
+      try {
+        parsed = new URL(String(rawUrl).trim());
+      } catch {
+        return null;
+      }
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      if (BLOCKED_SHORTENER_DOMAINS.has(host)) return host;
+      for (const domain of BLOCKED_SHORTENER_DOMAINS) {
+        if (host.endsWith(`.${domain}`)) return domain;
+      }
+      return null;
+    }
+
+    function validatePayloadUrls(payload) {
+      const checks = [
+        ['Enlace de descarga', payload.cloudReadUrl],
+        ['URL de portada', payload.coverUrl]
+      ];
+      for (const [label, val] of checks) {
+        const blocked = findBlockedShortener(val);
+        if (blocked) {
+          return `No se permiten enlaces acortados (${blocked}) en "${label}". Ingresa un enlace directo.`;
+        }
+      }
+      return null;
+    }
+
     let allComics = [];
     let currentFiltered = [];
     let visibleCount = PAGE_SIZE;
@@ -1572,6 +1650,13 @@
         synopsis: document.getElementById('formSynopsisInput').value.trim()
       };
 
+      const shortenerError = validatePayloadUrls(payload);
+      if (shortenerError) {
+        comicFormFeedback.style.color = '#fda4af';
+        comicFormFeedback.textContent = shortenerError;
+        return;
+      }
+
       submitComicFormBtn.disabled = true;
       comicFormFeedback.style.color = '#86efac';
       comicFormFeedback.textContent = '';
@@ -1662,11 +1747,20 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (res.ok) {
-          const data = await res.json().catch(() => null);
-          created = data?.comic || data || newComic;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          submitComicFormBtn.disabled = false;
+          comicFormFeedback.style.color = '#fda4af';
+          comicFormFeedback.textContent = data.error || `No se pudo publicar (${res.status}).`;
+          return;
         }
-      } catch {}
+        created = data?.comic || data || newComic;
+      } catch {
+        submitComicFormBtn.disabled = false;
+        comicFormFeedback.style.color = '#fda4af';
+        comicFormFeedback.textContent = 'Error de conexión al publicar el cómic.';
+        return;
+      }
 
       const sentNewAlert = await sendDiscordEmbed(DISCORD_NEWS_WEBHOOK_URL, {
         embeds: [buildNewsEmbed(created, 'new', '')]
