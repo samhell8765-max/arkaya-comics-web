@@ -22,41 +22,69 @@ const IMAGE_EXTS = new Set(['.webp', '.jpg', '.jpeg', '.png']);
 const VALID_REPORT_REASONS = new Set(['broken_link', 'inappropriate_content']);
 
 const SHORTENER_DOMAINS = new Set([
-  'bit.ly',
-  'j.mp',
-  'bitly.com',
-  'tinyurl.com',
-  't.co',
-  'goo.gl',
-  'ow.ly',
-  'is.gd',
-  'v.gd',
-  'buff.ly',
-  'cutt.ly',
-  'rb.gy',
-  'shorturl.at',
-  'tiny.cc',
-  'lnkd.in',
-  'adf.ly',
-  'j.gs',
-  'q.gs',
-  'ulvis.net',
-  'ity.im',
-  'soo.gd',
-  'ouo.io',
-  'ouo.press',
-  'shrinke.me',
-  'exe.io',
-  'bc.vc',
-  'za.gl',
-  'linkvertise.com',
-  'link-to.net',
-  'rebrand.ly',
-  't.ly',
-  'chilp.it',
-  'clck.ru',
-  'rotf.lol'
+  // Acortadores clásicos, marketing y redes
+  'bit.ly', 'bitly.com', 'j.mp', 'tinyurl.com', 'tiny.cc', 'ow.ly', 't.co',
+  'goo.gl', 'cutt.ly', 'rebrand.ly', 'rb.gy', 'short.io', 'shorturl.at',
+  'bl.ink', 't.ly', 'dub.sh', 'is.gd', 'v.gd', 'soo.gd', 'clck.ru',
+  'buff.ly', 'dlvr.it', 'lnkd.in', 'youtu.be', 'amzn.to', 'spoti.fi',
+  'x.co', 'u.to', 'qps.ru', 'ity.im', 'chilp.it', 'budurl.com', 'po.st',
+  'trib.al', 'ift.tt', 'fb.me', 'ulvis.net', 'rotf.lol', 'snip.ly',
+  'yourls.org', 'tr.im', 'cli.gs', 'twurl.nl', 'ff.im', 'mcaf.ee',
+  'urlz.fr', 'zpr.io', 'bc.vc', 'sh.st', 'shorte.st',
+
+  // Acortadores de monetización, anuncios y descargas
+  'adf.ly', 'j.gs', 'q.gs', 'u.bb', 'linkvertise.com', 'link-to.net',
+  'link-hub.net', 'link-center.net', 'direct-link.net', 'ouo.io', 'ouo.press',
+  'shrinkme.io', 'shrinke.me', 'shrinkearn.com', 'shrtfly.com', 'exe.io',
+  'adshrink.it', 'clicksfly.com', 'za.gl', 'fc.lc', 'clk.sh', 'gplinks.co',
+  'droplink.co', 'cutwin.com', 'ay.gy', 'gestyy.com', 'corneey.com',
+  'adfoc.us', 'tmearn.com', 'megaurl.in', 'earn.gg', 'loot-link.com',
+  'loot-links.com', 'lootdest.org', 'sub2get.com', 'sub2unlock.com',
+  'boost.ink', 'mboost.me', 'paster.so', 'exeo.app'
 ]);
+
+async function loadExternalServerShorteners() {
+  if (typeof fetch !== 'function') return;
+  const sources = [
+    'https://raw.githubusercontent.com/PeterDaveHello/url-shorteners/master/list',
+    'https://raw.githubusercontent.com/korlabsio/urlshortener/refs/heads/main/names.txt'
+  ];
+
+  let added = 0;
+  for (const url of sources) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+
+      const text = await res.text();
+      text.split(/\r?\n/).forEach((line) => {
+        const clean = line
+          .trim()
+          .toLowerCase()
+          .replace(/^#.*$/, '')
+          .replace(/^\|\|/, '')
+          .replace(/\^.*$/, '')
+          .replace(/^www\./, '');
+        if (clean && clean.includes('.') && !clean.includes(' ') && !SHORTENER_DOMAINS.has(clean)) {
+          SHORTENER_DOMAINS.add(clean);
+          added += 1;
+        }
+      });
+    } catch (_) {
+      // Continúa sin interrumpir el servidor si falla la consulta externa
+    }
+  }
+
+  if (added > 0) {
+    console.log(`[ComicsWeb] Bloqueador de acortadores actualizado (+${added} dominios; total: ${SHORTENER_DOMAINS.size})`);
+  }
+}
+
+loadExternalServerShorteners();
+setInterval(loadExternalServerShorteners, 12 * 60 * 60 * 1000);
 
 fs.mkdirSync(path.dirname(DATA_PATH), { recursive: true });
 fs.mkdirSync(STORAGE_PATH, { recursive: true });
